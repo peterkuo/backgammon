@@ -24,5 +24,12 @@
 - 雙視窗 E2E（Edge Headless `1280×800` & `390×844`）：0 Error、0px 溢出、QR `<svg>` 180×180 實機渲染、XGID 匯入／評估／打譜／擺殘局全數過關。
 
 ## Git / 發布狀態與下一步
-- 尚未初始化 Git、未提交、未推送、未寫入 `webApps`。
-- 下一步：待使用者於區網試玩確認並指示「發布」後，再依規範執行首次 Git 提交與發布流程。
+- **本機 Git（已完成）**：已建立獨立儲存庫、`main` 分支，首次提交 `v001`（`6afc4a35aa551736f6674bb934036dfde515193e`，已補齊 `sitemap.xml`、`history/index.json`、`tools/publish.mjs` 並通過 `verify.mjs` 8/8）。
+- **本機測試清單（已完成）**：已登記 `backgammon`（「雙陸棋」）並完成 `webapp-kit/tools/catalog.mjs --refresh` 更新 `webapp-kit/webApps.html`。
+- **GitHub 遠端／Pages／公開目錄 `webApps`（受限暫停，待冷卻續跑）**：因同時間多專案批次建倉觸發 GitHub `createRepository` 頻率上限（`You have created too many repositories, too quickly`），尚未建倉與推送。待冷卻後執行以下指令即可接續完成建倉、Pages 啟用與 `webApps` 同步（沿用 `v001` 不加號）：
+  ```powershell
+  cd C:\projects\webApp\backgammon
+  gh repo create peterkuo/backgammon --public --source=. --remote=origin --push --description "Calm offline 2-player Backgammon Web App with 6-level 2-ply AI, exact Bear-off, XGID/GNUBG import, study mode, and SHA-256 Commit-Reveal fair online dice." --homepage "https://peterkuo.github.io/backgammon/"
+  gh api -X POST repos/peterkuo/backgammon/pages -f build_type=legacy -f "source[branch]=main" -f "source[path]=/"
+  cd C:\projects\webApp\webapp-kit; node tools/publish-app.mjs backgammon --sync
+  ```
