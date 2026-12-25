@@ -33,3 +33,9 @@
   gh api -X POST repos/peterkuo/backgammon/pages -f build_type=legacy -f "source[branch]=main" -f "source[path]=/"
   cd C:\projects\webApp\webapp-kit; node tools/publish-app.mjs backgammon --sync
   ```
+
+## 補推與公開上架紀錄（2026-12-26）
+- **GitHub 儲存庫**：[peterkuo/backgammon](https://github.com/peterkuo/backgammon)（public，`main`）
+- **正式網址 / Pages**：[https://peterkuo.github.io/backgammon/](https://peterkuo.github.io/backgammon/)（`main` / `/` 已啟用）
+- **交付版本**：`v002`（程式提交 `515bb18b88b868479b044040f60a9d9ac2fad120`，純交接紀錄不升版）
+- **公開目錄佇列**：已投遞進 `webapp-kit` `directory-queue`，待全批補推完成後合批同步至 `webApps`。
