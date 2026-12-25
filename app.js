@@ -12,6 +12,88 @@
   const SOUND_KEY = 'backgammon.sound';
   const THEME_KEY = 'backgammon.theme';
   const STATE_KEY = CFG.storagePrefix + '.state.v1';
+  const STATE_SCHEMA_VERSION = 2;
+  const VALID_THEMES = ['walnut', 'sage', 'linen'];
+  const VALID_PHASES = ['opening', 'roll', 'move', 'cube'];
+
+  // ==================== Safe Storage & Error Boundary ====================
+  function safeStorageGet(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
+  }
+  function safeStorageSet(key, val) {
+    try { localStorage.setItem(key, val); return true; } catch { return false; }
+  }
+  function safeStorageRemove(key) {
+    try { localStorage.removeItem(key); } catch { /* ignore */ }
+  }
+
+  function isValidBoardState(s) {
+    if (!s || typeof s !== 'object') return false;
+    if (!Array.isArray(s.points) || s.points.length !== 24) return false;
+    if (!s.points.every(v => typeof v === 'number' && Number.isFinite(v) && Number.isInteger(v))) return false;
+    if (!Array.isArray(s.bar) || s.bar.length !== 2 || !s.bar.every(v => typeof v === 'number' && Number.isInteger(v) && v >= 0)) return false;
+    if (!Array.isArray(s.off) || s.off.length !== 2 || !s.off.every(v => typeof v === 'number' && Number.isInteger(v) && v >= 0)) return false;
+    if (s.turn !== E.WHITE && s.turn !== E.BLACK) return false;
+    if (s.phase && !VALID_PHASES.includes(s.phase)) return false;
+    if (s.history && !Array.isArray(s.history)) return false;
+    if (s.fairnessLog && !Array.isArray(s.fairnessLog)) return false;
+    const wTotal = s.bar[0] + s.off[0] + s.points.reduce((a, v) => a + (v > 0 ? v : 0), 0);
+    const bTotal = s.bar[1] + s.off[1] + s.points.reduce((a, v) => a + (v < 0 ? -v : 0), 0);
+    return wTotal === 15 && bTotal === 15;
+  }
+
+  let errorShownOnce = false;
+  function showErrorFallback(err) {
+    const bar = $('errorFallback');
+    if (!bar) return;
+    if (!errorShownOnce) {
+      errorShownOnce = true;
+      console.error('Backgammon runtime error:', err);
+    }
+    bar.hidden = false;
+  }
+
+  function installErrorBoundary() {
+    window.addEventListener('error', event => {
+      const msg = String((event && event.message) || '');
+      if (msg === 'Script error.' && !event.error) return;
+      showErrorFallback(event.error || msg);
+    });
+    window.addEventListener('unhandledrejection', event => {
+      if (event && event.reason && String(event.reason.name || '') === 'AbortError') return;
+      showErrorFallback(event ? event.reason : 'Unhandled promise rejection');
+    });
+  }
+
+  function resetAllSettings() {
+    safeStorageRemove(STATE_KEY);
+    safeStorageRemove(LANG_KEY);
+    safeStorageRemove(SOUND_KEY);
+    safeStorageRemove(THEME_KEY);
+    clearAiTimer();
+    stopStudyPlay();
+    mode = 'ai';
+    humanSide = E.WHITE;
+    aiLevel = 4;
+    useCubePref = false;
+    flipped = false;
+    soundOn = true;
+    theme = 'walnut';
+    document.body.dataset.theme = theme;
+    if ($('soundToggle')) $('soundToggle').checked = true;
+    if ($('themeSelect')) $('themeSelect').value = theme;
+    state = E.createInitialState({ useCube: false });
+    undoStack = [];
+    redoStack = [];
+    viewHistoryIdx = null;
+    selectedFrom = null;
+    reviewPaused = false;
+    const bar = $('errorFallback');
+    if (bar) bar.hidden = true;
+    errorShownOnce = false;
+    renderAll();
+    showToast(t('errorReset'));
+  }
 
   const $ = id => document.getElementById(id);
 
@@ -91,7 +173,7 @@
       opt.textContent = names[code] || code;
       sel.appendChild(opt);
     }
-    const saved = localStorage.getItem(LANG_KEY) || 'auto';
+    const saved = safeStorageGet(LANG_KEY) || 'auto';
     const urlLang = new URLSearchParams(location.search).get('lang');
     const chosen = urlLang && window.matchLanguage(urlLang) ? urlLang : saved;
     sel.value = chosen === 'auto' ? 'auto' : chosen;
@@ -117,6 +199,16 @@
     }
     const autoOpt = $('language') && $('language').querySelector('option[value="auto"]');
     if (autoOpt) autoOpt.textContent = t('autoLang');
+    if ($('levelSelect')) $('levelSelect').setAttribute('aria-label', t('ariaDifficulty'));
+    if ($('language')) $('language').setAttribute('aria-label', t('ariaLanguage'));
+    if ($('evalSpeedSelect')) $('evalSpeedSelect').setAttribute('aria-label', t('ariaEvalDepth'));
+    if ($('themeSelect')) $('themeSelect').setAttribute('aria-label', t('ariaBoardTheme'));
+    if ($('pvpAssistSelect')) $('pvpAssistSelect').setAttribute('aria-label', t('ariaAssist'));
+    if ($('quickShareBtn')) {
+      $('quickShareBtn').setAttribute('aria-label', t('share'));
+      $('quickShareBtn').title = t('share');
+    }
+    if ($('help')) $('help').setAttribute('aria-label', t('help'));
     if ($('studySearchInput')) $('studySearchInput').placeholder = t('studySearchPlaceholder');
     if ($('joinCodeInput')) $('joinCodeInput').placeholder = t('pvpRoomPlaceholder');
     populateLevelSelect();
@@ -186,15 +278,23 @@
     const toast = $('appToast');
     if (!toast) return;
     toast.textContent = msg;
+    toast.style.transform = '';
     if (anchorEl && anchorEl.getBoundingClientRect) {
       const r = anchorEl.getBoundingClientRect();
-      toast.style.left = Math.max(12, Math.min(window.innerWidth - 180, r.left)) + 'px';
-      toast.style.top = Math.max(12, Math.min(window.innerHeight - 52, r.bottom + 8)) + 'px';
+      if (r.width > 0 && r.height > 0) {
+        toast.style.left = Math.max(12, Math.min(window.innerWidth - 200, r.left)) + 'px';
+        toast.style.top = Math.max(12, Math.min(window.innerHeight - 52, r.bottom + 8)) + 'px';
+      } else {
+        toast.style.left = '50%';
+        toast.style.top = '18px';
+        toast.style.transform = 'translateX(-50%)';
+      }
     } else {
       toast.style.left = '50%';
       toast.style.top = '18px';
       toast.style.transform = 'translateX(-50%)';
     }
+    toast.classList.add('is-visible');
     try {
       if (toast.matches(':popover-open')) toast.hidePopover();
       toast.showPopover();
@@ -203,6 +303,7 @@
     }
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
+      toast.classList.remove('is-visible');
       try { toast.hidePopover(); } catch { toast.hidden = true; }
       toast.style.transform = '';
     }, 1800);
@@ -260,27 +361,32 @@
   // ==================== Persistence ====================
   function saveLocalState() {
     if (mode !== 'ai' && mode !== 'local') return;
-    try {
-      localStorage.setItem(STATE_KEY, JSON.stringify({
-        mode, humanSide, aiLevel, useCubePref, state
-      }));
-    } catch { /* ignore */ }
+    safeStorageSet(STATE_KEY, JSON.stringify({
+      schemaVersion: STATE_SCHEMA_VERSION,
+      mode, humanSide, aiLevel, useCubePref, state
+    }));
   }
 
   function loadLocalState() {
+    const raw = safeStorageGet(STATE_KEY);
+    if (!raw) return false;
     try {
-      const raw = localStorage.getItem(STATE_KEY);
-      if (!raw) return false;
       const d = JSON.parse(raw);
-      if (d && d.state && Array.isArray(d.state.points) && d.state.points.length === 24) {
+      if (d && (d.schemaVersion === undefined || d.schemaVersion === 1 || d.schemaVersion === STATE_SCHEMA_VERSION) && isValidBoardState(d.state)) {
         mode = d.mode === 'local' ? 'local' : 'ai';
         humanSide = d.humanSide === E.BLACK ? E.BLACK : E.WHITE;
-        aiLevel = d.aiLevel >= 1 && d.aiLevel <= 6 ? d.aiLevel : 4;
+        aiLevel = (typeof d.aiLevel === 'number' && d.aiLevel >= 1 && d.aiLevel <= 6) ? Math.round(d.aiLevel) : 4;
         useCubePref = !!d.useCubePref;
-        state = d.state;
+        state = Object.assign(E.createInitialState({ useCube: useCubePref }), d.state);
+        if (!Array.isArray(state.history)) state.history = [];
+        if (!Array.isArray(state.fairnessLog)) state.fairnessLog = [];
+        if (!Array.isArray(state.pendingSteps)) state.pendingSteps = [];
         return true;
       }
-    } catch { /* ignore */ }
+      safeStorageRemove(STATE_KEY);
+    } catch {
+      safeStorageRemove(STATE_KEY);
+    }
     return false;
   }
 
@@ -321,8 +427,12 @@
   function renderDie(parent, x, y, size, val, used) {
     const g = svgEl('g', { opacity: used ? '0.35' : '1' }, parent);
     svgEl('rect', {
-      x, y, width: size, height: size, rx: 7,
-      fill: '#fcfaf5', stroke: '#38574a', 'stroke-width': 2
+      x: x + 1.5, y: y + 2.5, width: size, height: size, rx: 8,
+      fill: 'rgba(28, 22, 16, 0.22)'
+    }, g);
+    svgEl('rect', {
+      x, y, width: size, height: size, rx: 8,
+      fill: '#fcfaf5', stroke: '#38574a', 'stroke-width': 1.8
     }, g);
     const pips = {
       1: [[0.5, 0.5]],
@@ -516,16 +626,26 @@
     const g = svgEl('g', onClick ? { cursor: 'pointer' } : {}, parent);
     if (onClick) g.addEventListener('click', onClick);
     svgEl('circle', {
+      cx: cx + 1, cy: cy + 2, r,
+      fill: 'rgba(28, 22, 16, 0.18)', 'pointer-events': 'none'
+    }, g);
+    svgEl('circle', {
       cx, cy, r,
       fill: side === E.WHITE ? 'var(--checker-w)' : 'var(--checker-b)',
       stroke: selected ? '#f6d55c' : (highlight ? '#7cc49b' : (side === E.WHITE ? 'var(--checker-w-ring)' : 'var(--checker-b-ring)')),
       'stroke-width': selected ? 3.5 : (highlight ? 2.5 : 2)
     }, g);
     svgEl('circle', {
-      cx, cy, r: r * 0.65,
+      cx, cy, r: r * 0.68,
       fill: 'none',
-      stroke: side === E.WHITE ? '#e2d7c2' : '#413c36',
-      'stroke-width': 1.2
+      stroke: side === E.WHITE ? '#dfd2bc' : '#4a443d',
+      'stroke-width': 1.3
+    }, g);
+    svgEl('circle', {
+      cx, cy, r: r * 0.36,
+      fill: 'none',
+      stroke: side === E.WHITE ? '#ebe1d0' : '#3a352f',
+      'stroke-width': 1
     }, g);
   }
 
@@ -788,15 +908,24 @@
     const eqStr = eqSign + evalResult.displayEquity.toFixed(3);
     const tag = ev.exactBearoff ? ` · ${t('evalExactBearoff')}` : '';
     const gStr = `G ${(ev.winG * 100).toFixed(0)}% / BG ${(ev.winBG * 100).toFixed(0)}%`;
-    summary.innerHTML = `<span>${t('evalWinRate')} ${winPct}% · ${t('evalEquity')} ${eqStr}${tag}</span><span>${gStr}</span>`;
+    summary.replaceChildren();
+    const sLeft = document.createElement('span');
+    sLeft.textContent = `${t('evalWinRate')} ${winPct}% · ${t('evalEquity')} ${eqStr}${tag}`;
+    const sRight = document.createElement('span');
+    sRight.textContent = gStr;
+    summary.append(sLeft, sRight);
 
-    list.innerHTML = '';
+    list.replaceChildren();
     for (let i = 0; i < evalResult.turns.length; i++) {
       const item = evalResult.turns[i];
       const row = document.createElement('div');
       row.className = 'eval-row';
       const sgn = item.displayEquity >= 0 ? '+' : '';
-      row.innerHTML = `<span>${i + 1}. ${item.notation}</span><span>${(item.displayWin * 100).toFixed(1)}% (${sgn}${item.displayEquity.toFixed(3)})</span>`;
+      const rLeft = document.createElement('span');
+      rLeft.textContent = `${i + 1}. ${item.notation}`;
+      const rRight = document.createElement('span');
+      rRight.textContent = `${(item.displayWin * 100).toFixed(1)}% (${sgn}${item.displayEquity.toFixed(3)})`;
+      row.append(rLeft, rRight);
       row.addEventListener('click', () => {
         if (canHumanInteract() && state.phase === 'move') {
           finishCommitTurn(item.steps);
@@ -862,9 +991,15 @@
   function renderMoveLog() {
     const box = $('moveLog');
     if (!box) return;
-    box.innerHTML = '';
+    box.replaceChildren();
     const hist = state.history || [];
-    if (hist.length === 0) return;
+    if (hist.length === 0) {
+      const empty = document.createElement('p');
+      empty.className = 'move-log-empty';
+      empty.textContent = t('moveLogEmpty');
+      box.appendChild(empty);
+      return;
+    }
     for (let i = 0; i < hist.length; i++) {
       const h = hist[i];
       const btn = document.createElement('button');
@@ -872,7 +1007,11 @@
       btn.className = 'move-item' + (viewHistoryIdx === i ? ' active' : '');
       const who = h.side === E.WHITE ? t('shortWhite') : t('shortBlack');
       const fairBadge = h.fairness && h.fairness.verified ? ' ✓' : '';
-      btn.innerHTML = `<span>${h.turnNo}. ${who}</span><span>${h.notation}${fairBadge}</span>`;
+      const lSpan = document.createElement('span');
+      lSpan.textContent = `${h.turnNo}. ${who}`;
+      const rSpan = document.createElement('span');
+      rSpan.textContent = `${h.notation}${fairBadge}`;
+      btn.append(lSpan, rSpan);
       btn.addEventListener('click', () => {
         if (viewHistoryIdx === i) {
           viewHistoryIdx = null;
@@ -944,6 +1083,7 @@
     const legalMore = isMove ? E.getLegalInteractiveSteps(state) : [];
     const canConfirm = isMove && (legalMore.length === 0 || state.off[E.sideIndex(state.turn)] === 15);
     $('confirmTurnBtn').hidden = !canConfirm;
+    if ($('shareResultBtn')) $('shareResultBtn').hidden = !state.over;
     $('fairnessBtn').hidden = (mode !== 'online' && mode !== 'spectate' && state.fairnessLog.length === 0);
 
     $('undoBtn').disabled = (mode === 'online' ? (!pvp || !pvp.connected || undoStack.length === 0) : (undoStack.length === 0 && state.pendingSteps.length === 0));
@@ -982,7 +1122,11 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'study-card';
-      btn.innerHTML = `<strong>${title}</strong><span>${desc}</span>`;
+      const strong = document.createElement('strong');
+      strong.textContent = title;
+      const span = document.createElement('span');
+      span.textContent = desc;
+      btn.append(strong, span);
       btn.addEventListener('click', () => {
         $('studyDialog').close();
         enterStudyItem(item);
@@ -1108,13 +1252,55 @@
     $('qrDialog').showModal();
   }
 
-  async function copyText(str, anchorEl) {
+  async function copyText(str, anchorEl, customMsg) {
+    const okMsg = customMsg || t('shareCopied');
     try {
-      await navigator.clipboard.writeText(str);
-      showToast(t('shareCopied'), anchorEl);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(str);
+        showToast(okMsg, anchorEl);
+        return true;
+      }
+    } catch { /* fallback below */ }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = str;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      showToast(ok ? okMsg : str.slice(0, 40), anchorEl);
+      return ok;
     } catch {
       showToast(str.slice(0, 40), anchorEl);
+      return false;
     }
+  }
+
+  function cleanPublicUrl() {
+    return CFG.publicUrl || 'https://peterkuo.github.io/backgammon/';
+  }
+
+  async function shareApp(anchorEl, withOutcome) {
+    const url = cleanPublicUrl();
+    const title = t('title');
+    let text = t('shareAppText');
+    if (withOutcome && state.over) {
+      const winnerName = state.winner === E.WHITE ? t('shortWhite') : t('shortBlack');
+      const wtKey = state.winType === 3 ? 'statusWinBackgammon' : (state.winType === 2 ? 'statusWinGammon' : (state.winType === 4 ? 'statusWinDrop' : 'statusWinSingle'));
+      text = `${title} — ${winnerName} ${t(wtKey)}`;
+    }
+    if (navigator.share) {
+      try {
+        await navigator.share({ title, text, url });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    await copyText(url, anchorEl, t('shareLinkCopied'));
   }
 
   function downloadTxtFile(filename, content) {
@@ -1259,19 +1445,28 @@
 
   function openFairnessDialog() {
     const box = $('fairnessList');
-    box.innerHTML = '';
+    box.replaceChildren();
     const log = state.fairnessLog || [];
     if (log.length === 0) {
-      box.innerHTML = `<p class="muted">${t('fairnessEmpty')}</p>`;
+      const p = document.createElement('p');
+      p.className = 'muted';
+      p.textContent = t('fairnessEmpty');
+      box.appendChild(p);
     } else {
       for (const rec of log) {
         const ok = P2P.verifyFairnessRecord(rec);
         const div = document.createElement('div');
         div.className = 'fair-card';
-        div.innerHTML = `<div class="${ok ? 'fair-ok' : 'fair-bad'}">#${rec.rollSeq} · Dice [${rec.dice[0]}-${rec.dice[1]}] · ${ok ? '✓ ' + t('fairnessVerified') : '✗ ' + t('fairnessTampered')}</div>` +
-          `<div>Host Commit: ${rec.hostCommit.slice(0, 20)}…</div>` +
-          `<div>Guest Commit: ${rec.guestCommit.slice(0, 20)}…</div>` +
-          `<div>Combined SHA-256: ${rec.combinedHash.slice(0, 24)}…</div>`;
+        const dHead = document.createElement('div');
+        dHead.className = ok ? 'fair-ok' : 'fair-bad';
+        dHead.textContent = `#${rec.rollSeq} · Dice [${rec.dice[0]}-${rec.dice[1]}] · ${ok ? '✓ ' + t('fairnessVerified') : '✗ ' + t('fairnessTampered')}`;
+        const d1 = document.createElement('div');
+        d1.textContent = `Host Commit: ${rec.hostCommit.slice(0, 20)}…`;
+        const d2 = document.createElement('div');
+        d2.textContent = `Guest Commit: ${rec.guestCommit.slice(0, 20)}…`;
+        const d3 = document.createElement('div');
+        d3.textContent = `Combined SHA-256: ${rec.combinedHash.slice(0, 24)}…`;
+        div.append(dHead, d1, d2, d3);
         box.appendChild(div);
       }
     }
@@ -1281,7 +1476,7 @@
   // ==================== Event Wiring ====================
   function bindEvents() {
     $('language').addEventListener('change', e => {
-      localStorage.setItem(LANG_KEY, e.target.value);
+      safeStorageSet(LANG_KEY, e.target.value);
       resolveLanguage(e.target.value);
     });
     $('levelSelect').addEventListener('change', e => {
@@ -1297,12 +1492,33 @@
     $('help').addEventListener('click', () => $('helpDialog').showModal());
     $('soundToggle').addEventListener('change', e => {
       soundOn = e.target.checked;
-      localStorage.setItem(SOUND_KEY, soundOn ? '1' : '0');
+      safeStorageSet(SOUND_KEY, soundOn ? '1' : '0');
     });
     $('themeSelect').addEventListener('change', e => {
-      theme = e.target.value;
+      const next = VALID_THEMES.includes(e.target.value) ? e.target.value : 'walnut';
+      theme = next;
       document.body.dataset.theme = theme;
-      localStorage.setItem(THEME_KEY, theme);
+      safeStorageSet(THEME_KEY, theme);
+    });
+    if ($('errorReloadBtn')) {
+      $('errorReloadBtn').addEventListener('click', () => {
+        try { location.assign(location.href); } catch { resetAllSettings(); }
+      });
+    }
+    if ($('errorResetBtn')) {
+      $('errorResetBtn').addEventListener('click', resetAllSettings);
+    }
+    if ($('shareResultBtn')) {
+      $('shareResultBtn').addEventListener('click', e => shareApp(e.currentTarget, true));
+    }
+    document.addEventListener('keydown', e => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) return;
+      if (e.key === '?' && !$('helpDialog').open) {
+        e.preventDefault();
+        $('helpDialog').showModal();
+      }
     });
 
     // Turn controls
@@ -1454,6 +1670,7 @@
     });
 
     // IO dialog
+    if ($('shareAppBtn')) $('shareAppBtn').addEventListener('click', e => shareApp(e.currentTarget, false));
     $('copyShareUrlBtn').addEventListener('click', e => copyText(buildShareUrl(), e.currentTarget));
     $('showQrBtn').addEventListener('click', () => openQrDialog(buildShareUrl()));
     $('ioCopyRoomBtn').addEventListener('click', e => pvp && copyText(buildShareUrl({ room: pvp.roomCode }), e.currentTarget));
@@ -1657,11 +1874,15 @@
   }
 
   // ==================== Boot ====================
+  window.backgammonCanApplyUpdate = () => !aiThinking && (mode !== 'online' || !pvp || !pvp.connected);
+
   function boot() {
+    installErrorBoundary();
     if ($('version') && typeof RELEASE !== 'undefined') $('version').textContent = RELEASE;
-    soundOn = localStorage.getItem(SOUND_KEY) !== '0';
+    soundOn = safeStorageGet(SOUND_KEY) !== '0';
     if ($('soundToggle')) $('soundToggle').checked = soundOn;
-    theme = localStorage.getItem(THEME_KEY) || 'walnut';
+    const savedTheme = safeStorageGet(THEME_KEY);
+    theme = VALID_THEMES.includes(savedTheme) ? savedTheme : 'walnut';
     document.body.dataset.theme = theme;
     if ($('themeSelect')) $('themeSelect').value = theme;
 

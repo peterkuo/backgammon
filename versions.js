@@ -17,7 +17,7 @@
 
   function render() {
     const lang = document.documentElement.lang;
-    const words = messages[lang];
+    const words = messages[lang] || messages.en;
     notice.textContent = state ? words[state] : '';
     notice.hidden = !state;
     more.hidden = rows.length<=recent || expanded;
@@ -37,7 +37,8 @@
       open.rel = 'noopener noreferrer';
       const download = make('a',words.savePast);
       download.href = path;
-      download.download = 'xiangqi-'+version+'.html';
+      const slug = (window.SITE_CONFIG && window.SITE_CONFIG.slug) || 'backgammon';
+      download.download = slug + '-' + version + '.html';
       for (const link of [open,download]) link.setAttribute('aria-label',link.textContent+' '+version);
       const actions = document.createElement('span');
       actions.append(open,download);

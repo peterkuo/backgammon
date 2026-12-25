@@ -1,0 +1,22 @@
+name: Verify Web App
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Static & offline verification
+        run: node --test tools/verify.mjs
+      - name: 6-gate audit suite (differential, invariants, AI, mutations, SHA-256 P2P)
+        run: node --test tests/audit-all.mjs
+      - name: AI level calibration check
+        run: node tools/calibrate-levels.mjs

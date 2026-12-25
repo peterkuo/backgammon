@@ -6,6 +6,11 @@
   <meta name="author" content="TaiOne">
   <meta name="theme-color" content="#f4f1e8">
   <meta name="description" content="Backgammon — calm offline Backgammon with 6-level 2-ply AI, exact Bear-off, XGID/GNUBG import, classic study library, and SHA-256 Commit-Reveal fair online P2P dice.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Backgammon — Offline &amp; Fair Online P2P">
+  <meta property="og:description" content="Calm offline Backgammon with 6-level 2-ply AI, exact Bear-off, XGID/GNUBG import, classic study library, and SHA-256 Commit-Reveal fair online P2P dice.">
+  <meta property="og:url" content="https://peterkuo.github.io/backgammon/">
+  <meta property="og:image" content="https://peterkuo.github.io/backgammon/icons/app-512.png">
   <title>Backgammon</title>
   <!-- web:head -->
   <link rel="canonical" href="https://peterkuo.github.io/backgammon/">
@@ -76,6 +81,10 @@
           <button id="dropDoubleBtn" type="button" class="small-btn danger-btn" hidden data-text="dropDouble">Drop</button>
           <button id="undoStepBtn" type="button" class="small-btn" hidden data-text="undoStep">Undo step</button>
           <button id="confirmTurnBtn" type="button" class="primary-btn" hidden data-text="confirmTurn">Confirm move</button>
+          <button id="shareResultBtn" type="button" class="small-btn share-result-btn" hidden>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5l7 7-7 7"/><path d="M21 12H10a7 7 0 0 0-7 7v1"/></svg>
+            <span data-text="shareResult">Share</span>
+          </button>
           <button id="fairnessBtn" type="button" class="small-btn" hidden data-text="fairnessBtn">Fair dice</button>
         </div>
       </section>
@@ -183,6 +192,7 @@
       <p data-text="helpRulesBody"></p>
       <h3 data-text="helpFairTitle">Anti-Cheat Online Dice</h3>
       <p data-text="helpFairBody"></p>
+      <p class="shortcut-hint" data-text="shortcutHint"></p>
     </section>
     <section class="help-group prefs-box">
       <h3 data-text="prefsTitle">Preferences</h3>
@@ -297,6 +307,10 @@
         <button id="ioCopySpectateBtn" type="button" class="small-btn" data-text="pvpCopySpectate">Copy spectate link</button>
       </div>
       <div class="export-grid">
+        <button id="shareAppBtn" type="button" class="small-btn primary-btn share-app-btn">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5l7 7-7 7"/><path d="M21 12H10a7 7 0 0 0-7 7v1"/></svg>
+          <span data-text="shareApp">Share app</span>
+        </button>
         <button id="copyShareUrlBtn" type="button" class="small-btn" data-text="copyShareUrl">Copy position link</button>
         <button id="showQrBtn" type="button" class="small-btn" data-text="showQr">QR Code</button>
         <button id="copyXgidBtn" type="button" class="small-btn" data-text="copyXgid">Copy XGID</button>
@@ -399,6 +413,18 @@
     <p class="muted" data-text="fairnessDesc"></p>
     <div id="fairnessList" class="fairness-list"></div>
   </dialog>
+
+  <!-- Global Error Escape Hatch -->
+  <div id="errorFallback" class="error-fallback" hidden role="alert">
+    <div class="error-fallback-copy">
+      <strong data-text="errorNoticeTitle">Something went wrong</strong>
+      <span id="errorFallbackMsg" data-text="errorNoticeBody">An unexpected error occurred. Reload or reset saved settings.</span>
+    </div>
+    <div class="error-fallback-actions">
+      <button id="errorReloadBtn" type="button" class="small-btn primary-btn" data-text="errorReload">Reload</button>
+      <button id="errorResetBtn" type="button" class="small-btn" data-text="errorReset">Reset settings</button>
+    </div>
+  </div>
 
   <!-- Top-layer Toast -->
   <div id="appToast" popover="manual" class="app-toast" role="status" aria-live="polite"></div>

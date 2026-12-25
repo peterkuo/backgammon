@@ -2,8 +2,8 @@
 
 // Preserve any game in progress before applying an installed-app reload.
 function canApplyUpdate() {
-  if (typeof window !== 'undefined' && typeof window.xiangqiCanApplyUpdate === 'function') {
-    return window.xiangqiCanApplyUpdate();
+  if (typeof window !== 'undefined' && typeof window.backgammonCanApplyUpdate === 'function') {
+    return window.backgammonCanApplyUpdate();
   }
   return typeof count !== 'undefined' ? count === 0 : true;
 }
@@ -19,7 +19,8 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 
   function report(key) {
     status.dataset.text = key;
-    status.textContent = messages[document.documentElement.lang][key];
+    const dict = messages[document.documentElement.lang] || messages.en;
+    status.textContent = dict[key] || messages.en[key] || key;
   }
 
   if (!workers.controller) {
@@ -29,7 +30,8 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const hint = document.querySelector('[data-text="browserUpdates"]');
   if (installedMode && hint) {
     hint.dataset.text = 'updates';
-    hint.textContent = messages[document.documentElement.lang].updates;
+    const dict = messages[document.documentElement.lang] || messages.en;
+    hint.textContent = dict.updates || messages.en.updates;
   }
   button.hidden = !installedMode;
   button.onclick = async () => {
@@ -65,7 +67,8 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 
 // Count public page visits only. Keep URL parameters and application data private.
 (() => {
-  const path = '/xiangqi/';
+  const slug = (typeof window !== 'undefined' && window.SITE_CONFIG && window.SITE_CONFIG.slug) || 'backgammon';
+  const path = '/' + slug + '/';
   if (typeof window === 'undefined' || location.origin !== 'https://peterkuo.github.io' ||
       (location.pathname !== path && location.pathname !== path + 'index.html') ||
       window.top !== window.self || !navigator.onLine) return;
@@ -75,7 +78,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     document.removeEventListener('visibilitychange', countVisit);
     if (!navigator.onLine) return;
     const endpoint = 'https://taione.goatcounter.com/count?p=' + path +
-      '&t=xiangqi&rnd=' + Math.random().toString(36).slice(2);
+      '&t=' + encodeURIComponent(slug) + '&rnd=' + Math.random().toString(36).slice(2);
     fetch(endpoint, {
       mode: 'no-cors', credentials: 'omit', referrerPolicy: 'origin',
       cache: 'no-store'
@@ -87,8 +90,10 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 // End page count.
 
 (() => {
+  const slug = (typeof window !== 'undefined' && window.SITE_CONFIG && window.SITE_CONFIG.slug) || 'backgammon';
+  const basePath = '/' + slug + '/';
   if (typeof window === 'undefined' || location.origin !== 'https://peterkuo.github.io' ||
-      !['/xiangqi/', '/xiangqi/index.html'].includes(location.pathname)) return;
+      ![basePath, basePath + 'index.html'].includes(location.pathname)) return;
   const labels = {
     en: 'Online page views only', 'zh-TW': '只統計線上頁面瀏覽', 'zh-CN': '仅统计在线页面浏览',
     ja: 'オンラインのページ閲覧のみ', ko: '온라인 페이지 조회만 집계',

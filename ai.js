@@ -269,14 +269,20 @@
     }
 
     if (tier === 'blotPassive') {
-      // L5 (100% deterministic): Pips + half-board (12-pt) blot guard (no shot probs, primes, anchors, or 2-ply)
+      // L5 (100% deterministic): Pips + half-board (12-pt) blot guard + pure tie-breaker on full-board blots (picks 8/5 6/5 on 3-1)
       let nearBlots = 0;
+      let totalBlots = 0;
       for (let i = 0; i < 24; i++) {
         const v = board.points[i];
-        if (onRoll === WHITE && v === -1 && i >= 12) nearBlots++;
-        else if (onRoll === BLACK && v === 1 && i < 12) nearBlots++;
+        if (onRoll === WHITE && v === -1) {
+          totalBlots++;
+          if (i >= 12) nearBlots++;
+        } else if (onRoll === BLACK && v === 1) {
+          totalBlots++;
+          if (i < 12) nearBlots++;
+        }
       }
-      const raw = pipDiff + nearBlots * 0.22 + 0.12;
+      const raw = pipDiff + nearBlots * 0.22 + totalBlots * 0.0001 + 0.12;
       const win = sigmoid(raw * 0.55);
       return { win, winG: 0, winBG: 0, loseG: 0, loseBG: 0, equity: 2 * win - 1 };
     }
