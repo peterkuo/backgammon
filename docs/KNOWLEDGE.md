@@ -36,7 +36,7 @@
 ## ⭐ 第三層：核心決策與踩坑解法（按重要度排序）
 
 ### 關鍵決策（為何這樣做）
-- `2026-12-26`｜**桌機單屏滿版大棋盤（`v004`）**｜桌機改採 `100dvh` 單屏佈局＋`.board-wrap` `container-type: size` 搭配 `min(100cqw, calc(100cqh * var(--board-ratio)))` 讓棋盤撐滿可視區域、右欄 `.move-log` 撐滿剩餘高度；未啟用加倍骰時自動收窄左側空槽為 `viewBox="0 0 706 560"`，並加最近一手起訖點高亮與全域 `[hidden] { display: none !important; }`（已立案 `R107` 推動寫入棋類憲法）。
+- `2026-12-27`｜**對齊象棋母版：桌機左欄 100% 純棋盤滿版（`v005`）**｜桌機（`≥901px`）左欄 100% 只留棋盤從視窗頂撐到底（`100dvh` ＋ `container-type: size` ＋ `min(100cqw, calc(100cqh * var(--board-ratio)))`），頂部列／狀態列／擲骰列／評估／棋譜／操作列全收右欄；手機（`≤900px`）用 `.side-col { display: contents; }` ＋ `order` 保持黃金單手拇指區順序。未啟用加倍骰時收窄左側空槽為 `viewBox="0 0 706 560"`，並加最近一手起訖點高亮與全域 `[hidden] { display: none !important; }`（已立案 `R107` rev 2 推動寫入棋類憲法）。
 - `2026-12-25`｜**雙軌 R053 分享入口**｜保留右上角 `#quickShareBtn` 開啟完整分享彈窗（符合象棋母版憲法），並於彈窗頂端新增 `#shareAppBtn`、於結算時主畫面顯示高動機 `#shareResultBtn`，優先呼叫 `navigator.share`、不支援時降級複製乾淨正式網址並顯示 1.8s 不擠動版面 Toast。
 - `2026-12-25`｜**防禦性 DOM 與 Design Tokens**｜全站改用 `--bg`、`--surface`、`--ink`、`--accent`、`--line`、`--radius`、`--tap-min: 44px`、`prefers-reduced-motion` 與 `createElement`/`textContent` 渲染（移除動態資料之 `innerHTML`），杜絕 XSS 與手機誤觸。
 

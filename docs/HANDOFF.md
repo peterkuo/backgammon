@@ -1,8 +1,8 @@
 # 專案交接 — Backgammon (`backgammon`)
 
 ## 目標與使用情境
-- 全裝置靜態 PWA（桌機單屏滿版雙欄、手機單欄直式 0px 溢出），對標 `xiangqi` 憲法清單。
-- 版本：`v004`（MIT License，已建倉並啟用 GitHub Pages）。
+- 全裝置靜態 PWA（桌機左側 100% 純棋盤滿版、右側收齊所有控制列，對齊象棋母版；手機單欄直式 0px 溢出）。
+- 版本：`v005`（MIT License，已建倉並啟用 GitHub Pages）。
 
 ## 使用者已確認偏好與決策
 - 標準 24 格規則（吃單子進 Bar、必先由 Bar 進場、雙骰 4 步、必用完最多骰／僅用一顆時必用大點、內盤全收齊始可收子、1×/2×/3× 計分）。
@@ -58,3 +58,8 @@
   - 已透過 `audit.mjs submit` 正式登記共通規範提案 **`R107`**（event `2787`），建議於 `TWO-PLAYER-GAME-SPEC.md` 明文強調棋盤應盡量滿版放大、單屏完整呈現以保護視力。
   - 已透過本機對話通知姊妹版 `backgammon-master`（conversation `50c0e41f-f37b-42a6-acd4-e24933680b62`）同步上述滿版修繕並排查其截圖中頂部語言選單遺失問題。
 - **驗證結果**：已重建 `offline.html`（`v004`）；`tools/verify.mjs` 8/8 PASS、`tests/audit-all.mjs` 5/5 PASS、`stability-lint.mjs backgammon` 0 error / 0 warn、`stability-smoke.mjs backgammon` 5/5 gates PASS。
+
+## 象棋母版對齊：左欄 100% 純棋盤滿版重構（`v005`，2026-12-27）
+- **核心升級**：徹底對齊 `xiangqi` 桌機雙欄架構——桌機（`≥901px`）左側 **100% 只放棋盤**（從視窗頂部撐到最底，徹底移除棋盤上方的頂部列／狀態列與下方的擲骰列），所有控制項（`.topbar`、`.status-bar`、`#pvpConsentBanner`、`#turnControls`、`#evalPanel`、`#moveLog`、`#playBar`、`#setupBar`、`#studyBar`）統一收入右側固定寬度欄（`clamp(304px, 24vw, 360px)`）；手機直向（`≤900px`）透過 `.side-col { display: contents; }` 與 `order` 維持「頂部列 → 狀態列 → 滿寬棋盤 → 拇指區擲骰 → 棋譜 → 操作列」黃金單手順序。
+- **規範與跨專案同步**：已將共通規範提案 **`R107`** 升級至 `rev 2`，明文納入「桌機左側 100% 純棋盤、所有控制項收右欄（對齊象棋母版）」；已同步通知 `backgammon-master` 依 `v005` 架構一併調整。
+- **驗證結果**：已重建 `offline.html`（`v005`）；`tools/verify.mjs` 8/8 PASS、`stability-lint.mjs backgammon` 0 error / 0 warn、`stability-smoke.mjs backgammon` 5/5 gates PASS。

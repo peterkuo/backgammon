@@ -64,15 +64,15 @@ body {
 
 .layout {
   width: 100%;
-  max-width: 1800px;
+  max-width: 1920px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(296px, 23vw, 356px);
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) clamp(304px, 24vw, 360px);
+  gap: 14px;
   align-items: stretch;
 }
 
-.board-col, .side-col {
+.side-col {
   min-width: 0;
   min-height: 0;
   display: flex;
@@ -270,29 +270,60 @@ select:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-
     height: 100%;
     min-height: 0;
   }
-  .board-col, .side-col {
+  .board-stage {
     height: 100%;
     min-height: 0;
+    width: 100%;
+  }
+  .side-col {
+    height: 100%;
+    min-height: 0;
+  }
+  .topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  .top-controls {
+    width: 100%;
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+  #levelSelect, #language {
+    min-width: 0;
+    flex: 1 1 0;
+    padding: 6px 8px;
+    font-size: 0.86rem;
+  }
+  .turn-controls {
+    justify-content: stretch;
+    min-height: 0;
+  }
+  .turn-controls button:not([hidden]) {
+    flex: 1 1 auto;
   }
   .board-wrap {
     container-type: size;
     flex: 1 1 0;
     min-height: 0;
+    height: 100%;
   }
   #boardSvg {
-    width: min(100cqw, calc(100cqh * var(--board-ratio, 1.2643)));
-    height: min(100cqh, calc(100cqw / var(--board-ratio, 1.2643)));
+    width: min(100cqw, calc(100cqh * var(--board-ratio, 1.2607)));
+    height: min(100cqh, calc(100cqw / var(--board-ratio, 1.2607)));
   }
   .move-log {
     flex: 1 1 0;
-    min-height: 120px;
+    min-height: 100px;
     max-height: none;
   }
   .action-bar {
     flex-shrink: 0;
   }
   .setup-bar, .study-bar {
-    max-height: 46vh;
+    max-height: 44vh;
     overflow-y: auto;
     flex-shrink: 0;
   }
@@ -703,9 +734,22 @@ dialog::backdrop { background: rgba(30, 28, 24, 0.45); }
     padding-right: max(6px, env(safe-area-inset-right, 0px));
   }
   .layout {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
   }
+  .side-col {
+    display: contents;
+  }
+  .topbar { order: 1; gap: 6px; }
+  .status-bar { order: 2; }
+  #pvpConsentBanner { order: 3; }
+  .board-stage { order: 4; }
+  #turnControls { order: 5; }
+  #evalPanel { order: 6; }
+  #moveLog { order: 7; }
+  #playBar { order: 8; }
+  #setupBar, #studyBar { order: 9; }
   #boardSvg {
     padding: 4px;
     border-radius: 12px;
@@ -714,7 +758,6 @@ dialog::backdrop { background: rgba(30, 28, 24, 0.45); }
   #levelSelect { min-width: 0; flex: 1 1 92px; max-width: 132px; }
   #language { min-width: 0; flex: 1 1 96px; max-width: 136px; }
   .move-log { max-height: 150px; min-height: 90px; }
-  .topbar { gap: 6px; }
   select, button { padding: 5px 9px; font-size: 0.86rem; }
 }
 
