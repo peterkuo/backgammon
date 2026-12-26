@@ -1,8 +1,8 @@
 # 專案交接 — Backgammon (`backgammon`)
 
 ## 目標與使用情境
-- 全裝置靜態 PWA（桌機雙欄 `1280×800`、手機單欄 `390×844`），對標 `xiangqi` 憲法 9 項清單。
-- 版本：`v001`（MIT License，未提交、未發布）。
+- 全裝置靜態 PWA（桌機單屏滿版雙欄、手機單欄直式 0px 溢出），對標 `xiangqi` 憲法清單。
+- 版本：`v004`（MIT License，已建倉並啟用 GitHub Pages）。
 
 ## 使用者已確認偏好與決策
 - 標準 24 格規則（吃單子進 Bar、必先由 Bar 進場、雙骰 4 步、必用完最多骰／僅用一顆時必用大點、內盤全收齊始可收子、1×/2×/3× 計分）。
@@ -47,3 +47,14 @@
   3. **單人 AI 悔棋與多骰一鍵直達＋快捷鍵**：AI 模式點 `Undo` 直接退回人類可操作回合避免卡在 AI 凍結態；`engine.js` 新增 `getCompoundTargets()` 支援單子 2–4 顆骰複合路徑高亮與一鍵直達；新增 `Space`（擲骰／確認）、`Z` / `Ctrl+Z`（撤回單步／悔棋）、`Esc`（取消選子）、`← / →`（打譜上下步）快捷鍵。
   4. **介面減法與視覺止抖**：固定棋盤 1–24 點號依底部視角（`flipped`）不再隨換手閃跳並補上極淡行進箭頭；`#evalSpeedSelect` 移入 `#evalPanel` 標題列內（開啟評估才顯示）；`#quickShareBtn` 精簡為純分享／QR／戰報視窗（終局戰報附手數、吃子數與 SHA-256 驗證通過標記），專業 `XGID / GNUBG / 匯入` 收進 `<details>` 進階折疊區（由 `Modes → 存／讀棋譜` 開啟時自動展開）。
 - **離線單檔與自動化驗收**：已以 `node tools/offline.mjs` 重建 `offline.html`（`v003`）；`tools/verify.mjs` 8/8 PASS、`tests/audit-all.mjs` 5/5 PASS、`stability-lint.mjs backgammon` 0 error / 0 warn、`stability-smoke.mjs backgammon` 5/5 gates PASS。
+
+## 滿版大棋盤與介面修繕紀錄（`v004`，2026-12-26）
+- **核心升級**：
+  1. **桌機單屏滿版大棋盤＋手機撐滿寬度**：`style.css` 桌機（`≥901px`）改用 `height: 100dvh; overflow: hidden;`、放寬 `.layout` 至 `max-width: 1800px`，`.board-wrap` 採 `container-type: size` 搭配 `min(100cqw, calc(100cqh * var(--board-ratio)))` 讓棋盤依視窗高寬自動撐至最大且免捲動一屏完整；右欄 `.move-log` 自動填滿剩餘高度、操作列貼底對齊；手機（`≤900px`）收斂左右留白撐滿螢幕寬度。
+  2. **動態收窄無效左框**：未啟用加倍骰時自動收窄左側空槽（`viewBox="0 0 706 560"`，開啟加倍骰時展開為 `760×560`），把寬度還給 24 格棋盤與棋子。
+  3. **行進方向、`OFF` 標示與上一步移動高亮**：中央 Bar 上下補強清晰方向箭頭（`←` / `→`），右側收子槽空時標示 `OFF`；新增最近一手（或檢視歷史手）起訖點淡金高亮，無須心算 `25 - n` 即可直覺對應電腦走步。
+  4. **全域 `[hidden]` 防覆蓋**：補齊 `[hidden] { display: none !important; }`（對齊 `R105`），防止 `inline-flex` 等樣式覆蓋隱藏狀態。
+- **跨專案同步與規範提案**：
+  - 已透過 `audit.mjs submit` 正式登記共通規範提案 **`R107`**（event `2787`），建議於 `TWO-PLAYER-GAME-SPEC.md` 明文強調棋盤應盡量滿版放大、單屏完整呈現以保護視力。
+  - 已透過本機對話通知姊妹版 `backgammon-master`（conversation `50c0e41f-f37b-42a6-acd4-e24933680b62`）同步上述滿版修繕並排查其截圖中頂部語言選單遺失問題。
+- **驗證結果**：已重建 `offline.html`（`v004`）；`tools/verify.mjs` 8/8 PASS、`tests/audit-all.mjs` 5/5 PASS、`stability-lint.mjs backgammon` 0 error / 0 warn、`stability-smoke.mjs backgammon` 5/5 gates PASS。

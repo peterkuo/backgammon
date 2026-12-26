@@ -397,11 +397,10 @@
   }
 
   // ==================== SVG Board Rendering ====================
-  // ViewBox: 760 x 560
-  // Left bearoff/cube gutter: x=0..64 | Left inner/outer board: x=68..356 (6 points * 48)
-  // Bar: x=356..404 (48px) | Right inner/outer board: x=404..692 (6 points * 48)
-  // Right bearoff tray: x=696..756
-  function pointVisualCoords(ptIdx) {
+  // Dynamic ViewBox: 708 x 560 (compact frame when cube off) or 760 x 560 (with left cube gutter)
+  // Left board: x=leftX..leftX+288 (6 pts * 48) | Bar: leftX+288..leftX+336 (48px)
+  // Right board: x=leftX+336..leftX+624 (6 pts * 48) | Right bearoff tray: leftX+632..leftX+684 (52px)
+  function pointVisualCoords(ptIdx, leftX) {
     // Normal view (White at bottom-right home pts 1..6 = idx 0..5):
     // Bottom row right-to-left: pts 1..6 (idx 0..5) on right half, pts 7..12 (idx 6..11) on left half
     // Top row left-to-right: pts 13..18 (idx 12..17) on left half, pts 19..24 (idx 18..23) on right half
@@ -409,16 +408,16 @@
     let isTop, xCenter;
     if (idx < 6) {
       isTop = false;
-      xCenter = 692 - (idx + 0.5) * 48;
+      xCenter = (leftX + 624) - (idx + 0.5) * 48;
     } else if (idx < 12) {
       isTop = false;
-      xCenter = 356 - ((idx - 6) + 0.5) * 48;
+      xCenter = (leftX + 288) - ((idx - 6) + 0.5) * 48;
     } else if (idx < 18) {
       isTop = true;
-      xCenter = 68 + ((idx - 12) + 0.5) * 48;
+      xCenter = leftX + ((idx - 12) + 0.5) * 48;
     } else {
       isTop = true;
-      xCenter = 404 + ((idx - 18) + 0.5) * 48;
+      xCenter = (leftX + 336) + ((idx - 18) + 0.5) * 48;
     }
     return { isTop, xCenter, xLeft: xCenter - 24 };
   }
@@ -473,45 +472,86 @@
     const targetMap = new Map(compoundTargetsCache.map(t => [t.to, t]));
     const targetSet = new Set(targetMap.keys());
 
+    // Dynamic board width: collapse empty left gutter when doubling cube is disabled
+    const hasCube = !!cur.useCube;
+    const leftX = hasCube ? 68 : 14;
+    const barX = leftX + 288;
+    const barCenterX = barX + 24;
+    const rightBoardX = leftX + 336;
+    const offTrayX = leftX + 632;
+    const svgW = hasCube ? 760 : 706;
+    svg.setAttribute('viewBox', `0 0 ${svgW} 560`);
+    svg.style.setProperty('--board-ratio', (svgW / 560).toFixed(4));
+
+    // Last-move highlight (origin & destination of most recent committed turn)
+    const lastFromSet = new Set();
+    const lastToSet = new Set();
+    if (mode !== 'setup' && !(mode === 'study' && studyGuessMode)) {
+      const hist = state.history || [];
+      const shownTurn = viewHistoryIdx !== null ? hist[viewHistoryIdx] : (hist.length > 0 ? hist[hist.length - 1] : null);
+      if (shownTurn && Array.isArray(shownTurn.steps) && shownTurn.steps.length > 0) {
+        for (const st of shownTurn.steps) {
+          if (typeof st.from === 'number') lastFromSet.add(st.from);
+          if (typeof st.to === 'number') lastToSet.add(st.to);
+        }
+      }
+    }
+
     // Background frame & playing surface
-    svgEl('rect', { x: 0, y: 0, width: 760, height: 560, fill: 'var(--board-frame)' }, svg);
-    // Left gutter (cube & pip labels)
-    svgEl('rect', { x: 8, y: 12, width: 52, height: 536, rx: 6, fill: 'var(--board-bar)', opacity: '0.75' }, svg);
+    svgEl('rect', { x: 0, y: 0, width: svgW, height: 560, fill: 'var(--board-frame)' }, svg);
+    // Left gutter only when doubling cube is enabled
+    if (hasCube) {
+      svgEl('rect', { x: 8, y: 16, width: 52, height: 528, rx: 6, fill: 'var(--board-bar)', opacity: '0.75' }, svg);
+    }
     // Left half & right half board backgrounds
-    svgEl('rect', { x: 68, y: 16, width: 288, height: 528, rx: 4, fill: 'var(--board-bg)' }, svg);
-    svgEl('rect', { x: 404, y: 16, width: 288, height: 528, rx: 4, fill: 'var(--board-bg)' }, svg);
-    // Subtle movement direction cues on frame edge (bottom side moves right toward off-tray)
-    const dirTop = svgEl('text', {
-      x: 34, y: 34, 'text-anchor': 'middle', 'font-size': '13',
-      fill: '#dfd7c5', opacity: '0.45', 'pointer-events': 'none'
+    svgEl('rect', { x: leftX, y: 16, width: 288, height: 528, rx: 4, fill: 'var(--board-bg)' }, svg);
+    svgEl('rect', { x: rightBoardX, y: 16, width: 288, height: 528, rx: 4, fill: 'var(--board-bg)' }, svg);
+
+    // Clear, calm movement direction cues on center bar (top moves left, bottom moves right toward OFF)
+    const barDirTop = svgEl('text', {
+      x: barCenterX, y: 34, 'text-anchor': 'middle', 'font-size': '13', 'font-weight': '700',
+      fill: '#f1e7d2', opacity: '0.78', 'pointer-events': 'none'
     }, svg);
-    dirTop.textContent = '←';
-    const dirBot = svgEl('text', {
-      x: 34, y: 536, 'text-anchor': 'middle', 'font-size': '13',
-      fill: '#dfd7c5', opacity: '0.45', 'pointer-events': 'none'
+    barDirTop.textContent = '←';
+    const barDirBot = svgEl('text', {
+      x: barCenterX, y: 536, 'text-anchor': 'middle', 'font-size': '13', 'font-weight': '700',
+      fill: '#f1e7d2', opacity: '0.78', 'pointer-events': 'none'
     }, svg);
-    dirBot.textContent = '→';
+    barDirBot.textContent = '→';
+
     // Center Bar
     const barEl = svgEl('rect', {
-      x: 356, y: 16, width: 48, height: 528, fill: 'var(--board-bar)',
+      x: barX, y: 16, width: 48, height: 528, fill: 'var(--board-bar)',
       cursor: legalFromSet.has(E.BAR) || mode === 'setup' ? 'pointer' : 'default'
     }, svg);
     barEl.addEventListener('click', () => onPointClick(E.BAR));
+    // Re-append direction cues above center bar rect so they stay visible
+    svg.appendChild(barDirTop);
+    svg.appendChild(barDirBot);
+
     // Right bear-off tray
     const offTarget = targetMap.get(E.OFF);
+    const offLastTo = lastToSet.has(E.OFF);
     const offTray = svgEl('rect', {
-      x: 700, y: 16, width: 52, height: 528, rx: 6,
+      x: offTrayX, y: 16, width: 52, height: 528, rx: 6,
       fill: offTarget ? '#4b7a64' : 'var(--board-bar)',
-      stroke: offTarget ? (offTarget.isCompound ? '#7cc49b' : '#f6d55c') : 'none',
-      'stroke-width': offTarget ? 3 : 0,
+      stroke: offTarget ? (offTarget.isCompound ? '#7cc49b' : '#f6d55c') : (offLastTo ? '#d9a441' : 'none'),
+      'stroke-width': offTarget ? 3 : (offLastTo ? 2 : 0),
       'stroke-dasharray': offTarget && offTarget.isCompound ? '6 3' : 'none',
       cursor: offTarget ? 'pointer' : 'default'
     }, svg);
     offTray.addEventListener('click', () => onPointClick(E.OFF));
+    if (cur.off[0] === 0 && cur.off[1] === 0) {
+      const offCue = svgEl('text', {
+        x: offTrayX + 26, y: 285, 'text-anchor': 'middle', 'font-size': '11',
+        'font-weight': '700', 'letter-spacing': '0.08em', fill: '#dfd7c5', opacity: '0.55', 'pointer-events': 'none'
+      }, svg);
+      offCue.textContent = 'OFF';
+    }
 
     // Draw 24 triangular points + clickable hitzones
     for (let i = 0; i < 24; i++) {
-      const { isTop, xCenter, xLeft } = pointVisualCoords(i);
+      const { isTop, xCenter, xLeft } = pointVisualCoords(i, leftX);
       const isDark = i % 2 === 0;
       const tipY = isTop ? 242 : 318;
       const baseY = isTop ? 20 : 540;
@@ -523,6 +563,26 @@
         fill: isDark ? 'var(--pt-dark)' : 'var(--pt-light)',
         opacity: targetSet.has(i) ? '1' : '0.88'
       }, g);
+
+      // Subtle last-move origin/destination cue (helps follow opponent moves without mental 25-n conversion)
+      if (!targetSet.has(i) && (lastFromSet.has(i) || lastToSet.has(i))) {
+        const isDest = lastToSet.has(i);
+        svgEl('polygon', {
+          points: poly,
+          fill: isDest ? '#e8b954' : '#e8b954',
+          opacity: isDest ? '0.24' : '0.11',
+          stroke: '#d9a441',
+          'stroke-width': isDest ? 2 : 1.3,
+          'stroke-dasharray': isDest ? 'none' : '4 3',
+          'pointer-events': 'none'
+        }, g);
+        const dotY = isTop ? 248 : 312;
+        svgEl('circle', {
+          cx: xCenter, cy: dotY, r: isDest ? 3.5 : 2.5,
+          fill: isDest ? '#d9a441' : 'none',
+          stroke: '#d9a441', 'stroke-width': 1.5, 'pointer-events': 'none'
+        }, g);
+      }
 
       // Highlight legal target (gold = single die, soft green dashed + badge = multi-die compound jump)
       const tInfo = targetMap.get(i);
@@ -597,10 +657,10 @@
         const isTopmost = k === maxDraw - 1;
         const isSel = selectedFrom === E.BAR && cur.turn === side && isTopmost;
         const canPick = legalFromSet.has(E.BAR) && cur.turn === side && isTopmost;
-        drawChecker(svg, 380, cy, 18, side, isSel, canPick, () => onPointClick(E.BAR));
+        drawChecker(svg, barCenterX, cy, 18, side, isSel, canPick, () => onPointClick(E.BAR));
         if (isTopmost && cnt > 1) {
           const ct = svgEl('text', {
-            x: 380, y: cy + 5, 'text-anchor': 'middle', 'font-size': '13', 'font-weight': '800',
+            x: barCenterX, y: cy + 5, 'text-anchor': 'middle', 'font-size': '13', 'font-weight': '800',
             fill: side === E.WHITE ? '#2c2a26' : '#fbf7ee', 'pointer-events': 'none'
           }, svg);
           ct.textContent = String(cnt);
@@ -617,7 +677,7 @@
       const dir = atBottom ? -1 : 1;
       for (let k = 0; k < cnt; k++) {
         svgEl('rect', {
-          x: 706, y: startY + dir * k * 12, width: 40, height: 9, rx: 3,
+          x: offTrayX + 6, y: startY + dir * k * 12, width: 40, height: 9, rx: 3,
           fill: side === E.WHITE ? 'var(--checker-w)' : 'var(--checker-b)',
           stroke: side === E.WHITE ? 'var(--checker-w-ring)' : 'var(--checker-b-ring)',
           'stroke-width': 1, 'pointer-events': 'none'
@@ -625,7 +685,7 @@
       }
       if (cnt > 0) {
         const lbl = svgEl('text', {
-          x: 726, y: atBottom ? 310 : 262, 'text-anchor': 'middle', 'font-size': '13',
+          x: offTrayX + 26, y: atBottom ? 310 : 262, 'text-anchor': 'middle', 'font-size': '13',
           'font-weight': '700', fill: '#dfd7c5', 'pointer-events': 'none'
         }, svg);
         lbl.textContent = String(cnt);
@@ -646,7 +706,7 @@
       const remCopy = cur.remainingDice ? cur.remainingDice.slice() : [];
       const diceToDraw = isDouble ? [cur.dice[0], cur.dice[0], cur.dice[0], cur.dice[0]] : [cur.dice[0], cur.dice[1]];
       const onRight = cur.turn === E.WHITE;
-      const startX = onRight ? (isDouble ? 452 : 500) : (isDouble ? 116 : 164);
+      const startX = onRight ? (rightBoardX + (isDouble ? 48 : 96)) : (leftX + (isDouble ? 48 : 96));
       const dieSize = 40;
       const gap = 8;
       for (let i = 0; i < diceToDraw.length; i++) {

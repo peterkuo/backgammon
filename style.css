@@ -42,6 +42,7 @@ body[data-theme="linen"] {
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html, body {
   margin: 0;
@@ -56,25 +57,27 @@ html, body {
 
 body {
   padding-top: calc(env(safe-area-inset-top, 0px) + var(--top-gap));
-  padding-bottom: max(14px, env(safe-area-inset-bottom, 0px));
-  padding-left: max(10px, env(safe-area-inset-left, 0px));
-  padding-right: max(10px, env(safe-area-inset-right, 0px));
+  padding-bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  padding-left: max(12px, env(safe-area-inset-left, 0px));
+  padding-right: max(12px, env(safe-area-inset-right, 0px));
 }
 
 .layout {
-  max-width: 1240px;
+  width: 100%;
+  max-width: 1800px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 330px;
-  gap: 14px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr) clamp(296px, 23vw, 356px);
+  gap: 12px;
+  align-items: stretch;
 }
 
 .board-col, .side-col {
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .topbar {
@@ -229,17 +232,19 @@ select:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-
 .pvp-banner-actions { display: flex; gap: 6px; flex-shrink: 0; }
 
 .board-stage {
+  flex: 1 1 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 8px;
 }
 
 .board-wrap {
   width: 100%;
-  background: var(--board-frame);
-  border-radius: 14px;
-  padding: 7px;
-  box-shadow: 0 6px 20px rgba(44, 42, 38, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   touch-action: manipulation;
   user-select: none;
 }
@@ -248,8 +253,49 @@ select:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-
   display: block;
   width: 100%;
   height: auto;
-  border-radius: 8px;
+  background: var(--board-frame);
+  border-radius: 14px;
+  padding: 6px;
+  box-shadow: 0 6px 22px rgba(44, 42, 38, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.1);
   touch-action: none;
+}
+
+@media (min-width: 901px) {
+  body {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+  .layout {
+    height: 100%;
+    min-height: 0;
+  }
+  .board-col, .side-col {
+    height: 100%;
+    min-height: 0;
+  }
+  .board-wrap {
+    container-type: size;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  #boardSvg {
+    width: min(100cqw, calc(100cqh * var(--board-ratio, 1.2643)));
+    height: min(100cqh, calc(100cqw / var(--board-ratio, 1.2643)));
+  }
+  .move-log {
+    flex: 1 1 0;
+    min-height: 120px;
+    max-height: none;
+  }
+  .action-bar {
+    flex-shrink: 0;
+  }
+  .setup-bar, .study-bar {
+    max-height: 46vh;
+    overflow-y: auto;
+    flex-shrink: 0;
+  }
 }
 
 .turn-controls {
@@ -650,11 +696,19 @@ dialog::backdrop { background: rgba(30, 28, 24, 0.45); }
 .error-fallback-copy { display: flex; flex-direction: column; gap: 2px; font-size: 0.86rem; min-width: 0; }
 .error-fallback-actions { display: flex; gap: 6px; flex-shrink: 0; }
 
-/* Mobile portrait (390x844): single column, 0px horizontal overflow */
+/* Mobile portrait (390x844): single column, 0px horizontal overflow, full-width board */
 @media (max-width: 900px) {
+  body {
+    padding-left: max(6px, env(safe-area-inset-left, 0px));
+    padding-right: max(6px, env(safe-area-inset-right, 0px));
+  }
   .layout {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
+  }
+  #boardSvg {
+    padding: 4px;
+    border-radius: 12px;
   }
   .top-controls { width: 100%; justify-content: flex-end; gap: 5px; }
   #levelSelect { min-width: 0; flex: 1 1 92px; max-width: 132px; }

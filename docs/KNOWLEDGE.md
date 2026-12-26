@@ -5,7 +5,7 @@
 
 ## ⚠️ 待裁決衝突／待確認是否過時
 
-- （待辦）GitHub 遠端倉庫尚未建立（`remote_pending`）：`v001` 期間因批次建倉觸發 GitHub `createRepository` 頻率上限，目前維持本機 Git `main` 提交；待冷卻後由協調者或使用者執行建倉、啟用 Pages 並同步 `webApps` 公開清單。
+- （目前無待裁決衝突；遠端倉 `peterkuo/backgammon` 與 GitHub Pages 已於 2026-12-26 完成建倉上架。）
 
 ## 🎯 第一層：願景、憲法與真人原話（神聖不可動區）
 
@@ -36,6 +36,7 @@
 ## ⭐ 第三層：核心決策與踩坑解法（按重要度排序）
 
 ### 關鍵決策（為何這樣做）
+- `2026-12-26`｜**桌機單屏滿版大棋盤（`v004`）**｜桌機改採 `100dvh` 單屏佈局＋`.board-wrap` `container-type: size` 搭配 `min(100cqw, calc(100cqh * var(--board-ratio)))` 讓棋盤撐滿可視區域、右欄 `.move-log` 撐滿剩餘高度；未啟用加倍骰時自動收窄左側空槽為 `viewBox="0 0 706 560"`，並加最近一手起訖點高亮與全域 `[hidden] { display: none !important; }`（已立案 `R107` 推動寫入棋類憲法）。
 - `2026-12-25`｜**雙軌 R053 分享入口**｜保留右上角 `#quickShareBtn` 開啟完整分享彈窗（符合象棋母版憲法），並於彈窗頂端新增 `#shareAppBtn`、於結算時主畫面顯示高動機 `#shareResultBtn`，優先呼叫 `navigator.share`、不支援時降級複製乾淨正式網址並顯示 1.8s 不擠動版面 Toast。
 - `2026-12-25`｜**防禦性 DOM 與 Design Tokens**｜全站改用 `--bg`、`--surface`、`--ink`、`--accent`、`--line`、`--radius`、`--tap-min: 44px`、`prefers-reduced-motion` 與 `createElement`/`textContent` 渲染（移除動態資料之 `innerHTML`），杜絕 XSS 與手機誤觸。
 
