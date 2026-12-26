@@ -404,6 +404,62 @@
     return false;
   }
 
+  // Compute all direct single-die AND multi-die (compound) legal targets reachable by moving
+  // the SAME checker from `selectedFrom` using 1..4 remaining dice while still allowing a valid full turn.
+  function getCompoundTargets(state, selectedFrom) {
+    if (state.phase !== 'move' || !state.dice || state.over || selectedFrom == null) return [];
+    const startBoard = state.turnStartBoard || state;
+    const side = state.turn;
+    const fullTurns = generateLegalTurns(startBoard, side, state.dice);
+    if (fullTurns.length === 1 && fullTurns[0].steps.length === 0) return [];
+    const maxLen = fullTurns[0].steps.length;
+    const played = state.pendingSteps || [];
+    if (played.length >= maxLen) return [];
+
+    const validFinalKeys = new Set(fullTurns.map(t => t.key));
+    const bestByTarget = new Map(); // to -> { to, steps, isCompound, hits }
+
+    function scorePath(steps) {
+      const hits = steps.reduce((acc, s) => acc + (s.hit ? 1 : 0), 0);
+      return hits * 100 - steps.length;
+    }
+
+    function dfs(board, curPos, remDice, path) {
+      if (path.length > 0) {
+        if (canReachValidFinal(cloneBoard(board), side, remDice, validFinalKeys)) {
+          const prev = bestByTarget.get(curPos);
+          const curSteps = path.map(s => ({ ...s }));
+          if (!prev) {
+            bestByTarget.set(curPos, { to: curPos, steps: curSteps, isCompound: curSteps.length > 1 });
+          } else if (prev.steps.length > 1 && curSteps.length === 1) {
+            // Always prefer a direct single-die step over a compound path to the same target
+            bestByTarget.set(curPos, { to: curPos, steps: curSteps, isCompound: false });
+          } else if (prev.steps.length === curSteps.length && scorePath(curSteps) > scorePath(prev.steps)) {
+            bestByTarget.set(curPos, { to: curPos, steps: curSteps, isCompound: curSteps.length > 1 });
+          }
+        }
+      }
+      if (remDice.length === 0 || curPos === OFF) return;
+      const uniqueDice = Array.from(new Set(remDice));
+      for (const die of uniqueDice) {
+        const steps = getSingleDieSteps(board, side, die);
+        for (const st of steps) {
+          if (st.from !== curPos) continue;
+          const nextBoard = cloneBoard(board);
+          applyStepMut(nextBoard, side, st);
+          const nextRem = remDice.slice();
+          nextRem.splice(nextRem.indexOf(die), 1);
+          path.push(st);
+          dfs(nextBoard, st.to, nextRem, path);
+          path.pop();
+        }
+      }
+    }
+
+    dfs(cloneBoard(state), selectedFrom, state.remainingDice.slice(), []);
+    return Array.from(bestByTarget.values());
+  }
+
   function checkWinner(board) {
     if (board.off[0] === 15) return { winner: WHITE, winType: classifyWinType(board, WHITE) };
     if (board.off[1] === 15) return { winner: BLACK, winType: classifyWinType(board, BLACK) };
@@ -1139,7 +1195,7 @@
     sideIndex, initialPoints, createInitialState, cloneBoard, cloneState,
     countCheckers, pipCount, allInHomeBoard, hasContact,
     getSingleDieSteps, applyStepMut, undoStepMut, boardKey,
-    generateLegalTurns, getLegalInteractiveSteps,
+    generateLegalTurns, getLegalInteractiveSteps, getCompoundTargets,
     checkWinner, classifyWinType, formatPoint, formatStepsNotation,
     applyOpeningRoll, applyRoll, applyInteractiveStep, undoPendingStep, commitTurn,
     canOfferDouble, offerDouble, respondDouble, resignGame,

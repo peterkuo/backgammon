@@ -113,6 +113,7 @@
   let viewHistoryIdx = null; // null = live, or index into state.history
   let selectedFrom = null; // BAR (-1) or 0..23
   let legalStepsCache = [];
+  let compoundTargetsCache = [];
 
   let showEval = false;
   let evalSpeed = 'deep';
@@ -127,6 +128,8 @@
   let pvpMySide = E.WHITE;
   let pendingConsent = null; // { kind: 'undo'|'assist', payload }
   let awaitingRollFair = false;
+  let resignConfirmArmed = false;
+  let resignConfirmTimer = null;
 
   // Study mode state
   let studyItem = null;
@@ -135,6 +138,8 @@
   let studyPlaying = false;
   let studyPlayTimer = null;
   let studyGuessMode = false;
+  let studyGuessState = null;
+  let studyGuessFeedback = null;
   let studyReturnSnapshot = null;
 
   // Setup mode state
@@ -311,8 +316,9 @@
 
   // ==================== Active Board State ====================
   function activeBoardState() {
-    if (mode === 'study' && studyStates.length > 0) {
-      return studyStates[studyStepIdx] || state;
+    if (mode === 'study') {
+      if (studyGuessMode && studyGuessState) return studyGuessState;
+      if (studyStates.length > 0) return studyStates[studyStepIdx] || state;
     }
     if (viewHistoryIdx !== null && state.history[viewHistoryIdx]) {
       const h = state.history[viewHistoryIdx];
@@ -453,16 +459,19 @@
     svg.innerHTML = '';
 
     const cur = activeBoardState();
-    legalStepsCache = (mode !== 'setup' && mode !== 'study' && canHumanInteract() && cur.phase === 'move')
+    const interactivePlay = mode !== 'setup' && mode !== 'study' && canHumanInteract() && cur.phase === 'move';
+    const interactiveGuess = mode === 'study' && studyGuessMode && studyGuessState && cur.phase === 'move';
+    legalStepsCache = (interactivePlay || interactiveGuess)
       ? E.getLegalInteractiveSteps(cur)
       : [];
-
-    // Highlighted sources and targets
-    const legalFromSet = new Set(legalStepsCache.map(s => s.from));
-    const legalTargets = selectedFrom !== null
-      ? legalStepsCache.filter(s => s.from === selectedFrom)
+    compoundTargetsCache = (selectedFrom !== null && (interactivePlay || interactiveGuess))
+      ? E.getCompoundTargets(cur, selectedFrom)
       : [];
-    const targetSet = new Set(legalTargets.map(s => s.to));
+
+    // Highlighted sources and targets (single-die + multi-die compound direct targets)
+    const legalFromSet = new Set(legalStepsCache.map(s => s.from));
+    const targetMap = new Map(compoundTargetsCache.map(t => [t.to, t]));
+    const targetSet = new Set(targetMap.keys());
 
     // Background frame & playing surface
     svgEl('rect', { x: 0, y: 0, width: 760, height: 560, fill: 'var(--board-frame)' }, svg);
@@ -471,6 +480,17 @@
     // Left half & right half board backgrounds
     svgEl('rect', { x: 68, y: 16, width: 288, height: 528, rx: 4, fill: 'var(--board-bg)' }, svg);
     svgEl('rect', { x: 404, y: 16, width: 288, height: 528, rx: 4, fill: 'var(--board-bg)' }, svg);
+    // Subtle movement direction cues on frame edge (bottom side moves right toward off-tray)
+    const dirTop = svgEl('text', {
+      x: 34, y: 34, 'text-anchor': 'middle', 'font-size': '13',
+      fill: '#dfd7c5', opacity: '0.45', 'pointer-events': 'none'
+    }, svg);
+    dirTop.textContent = '←';
+    const dirBot = svgEl('text', {
+      x: 34, y: 536, 'text-anchor': 'middle', 'font-size': '13',
+      fill: '#dfd7c5', opacity: '0.45', 'pointer-events': 'none'
+    }, svg);
+    dirBot.textContent = '→';
     // Center Bar
     const barEl = svgEl('rect', {
       x: 356, y: 16, width: 48, height: 528, fill: 'var(--board-bar)',
@@ -478,12 +498,14 @@
     }, svg);
     barEl.addEventListener('click', () => onPointClick(E.BAR));
     // Right bear-off tray
+    const offTarget = targetMap.get(E.OFF);
     const offTray = svgEl('rect', {
       x: 700, y: 16, width: 52, height: 528, rx: 6,
-      fill: targetSet.has(E.OFF) ? '#4b7a64' : 'var(--board-bar)',
-      stroke: targetSet.has(E.OFF) ? '#f6d55c' : 'none',
-      'stroke-width': targetSet.has(E.OFF) ? 3 : 0,
-      cursor: targetSet.has(E.OFF) ? 'pointer' : 'default'
+      fill: offTarget ? '#4b7a64' : 'var(--board-bar)',
+      stroke: offTarget ? (offTarget.isCompound ? '#7cc49b' : '#f6d55c') : 'none',
+      'stroke-width': offTarget ? 3 : 0,
+      'stroke-dasharray': offTarget && offTarget.isCompound ? '6 3' : 'none',
+      cursor: offTarget ? 'pointer' : 'default'
     }, svg);
     offTray.addEventListener('click', () => onPointClick(E.OFF));
 
@@ -502,15 +524,30 @@
         opacity: targetSet.has(i) ? '1' : '0.88'
       }, g);
 
-      // Highlight legal target
-      if (targetSet.has(i)) {
+      // Highlight legal target (gold = single die, soft green dashed + badge = multi-die compound jump)
+      const tInfo = targetMap.get(i);
+      if (tInfo) {
         svgEl('polygon', {
-          points: poly, fill: '#f6d55c', opacity: '0.35', stroke: '#f6d55c', 'stroke-width': 2.5
+          points: poly,
+          fill: tInfo.isCompound ? '#7cc49b' : '#f6d55c',
+          opacity: tInfo.isCompound ? '0.32' : '0.35',
+          stroke: tInfo.isCompound ? '#7cc49b' : '#f6d55c',
+          'stroke-width': 2.5,
+          'stroke-dasharray': tInfo.isCompound ? '6 3' : 'none'
         }, g);
+        if (tInfo.isCompound) {
+          const by = isTop ? 228 : 332;
+          svgEl('circle', { cx: xCenter, cy: by, r: 10, fill: '#38574a', stroke: '#f6d55c', 'stroke-width': 1.4, 'pointer-events': 'none' }, g);
+          const bt = svgEl('text', {
+            x: xCenter, y: by + 3.5, 'text-anchor': 'middle', 'font-size': '10',
+            'font-weight': '700', fill: '#fff', 'pointer-events': 'none'
+          }, g);
+          bt.textContent = '×' + tInfo.steps.length;
+        }
       }
 
-      // Point number label
-      const labelNum = cur.turn === E.BLACK && !flipped ? (24 - i) : (i + 1);
+      // Point number label: fixed by bottom-player perspective (flipped) so numbers never jump between turns
+      const labelNum = flipped ? (24 - i) : (i + 1);
       const lbl = svgEl('text', {
         x: xCenter, y: isTop ? 13 : 556,
         'text-anchor': 'middle', 'font-size': '11', fill: '#dfd7c5', 'font-weight': '600'
@@ -650,34 +687,49 @@
   }
 
   // ==================== Board Interactions ====================
+  function applyStepSequence(targetState, steps) {
+    let cur = targetState;
+    let anyHit = false;
+    let turnComplete = false;
+    for (const st of steps) {
+      const res = E.applyInteractiveStep(cur, st.from, st.to, st.die);
+      if (!res.ok) return { ok: false };
+      cur = res.state;
+      if (res.step && res.step.hit) anyHit = true;
+      turnComplete = !!res.turnComplete;
+    }
+    return { ok: true, state: cur, anyHit, turnComplete };
+  }
+
   function onPointClick(ptIdx) {
     if (mode === 'setup') {
       handleSetupClick(ptIdx);
       return;
     }
-    if (mode === 'study' && studyGuessMode) {
-      // Allow clicking point in guess mode (handled below via interactive move)
-      return;
-    }
-    if (!canHumanInteract() || state.phase !== 'move') return;
+    const isGuess = mode === 'study' && studyGuessMode && studyGuessState && studyGuessState.phase === 'move';
+    if (!isGuess && (!canHumanInteract() || state.phase !== 'move')) return;
 
-    // If clicking a legal target for currently selectedFrom, execute that step
+    const targetBoard = isGuess ? studyGuessState : state;
+
+    // If clicking a legal target (single-die OR compound multi-die jump) for currently selectedFrom
     if (selectedFrom !== null) {
-      const matching = legalStepsCache.filter(s => s.from === selectedFrom && s.to === ptIdx);
-      if (matching.length > 0) {
-        // Prefer exact die if multiple
-        matching.sort((a, b) => a.die - b.die);
-        const res = E.applyInteractiveStep(state, matching[0].from, matching[0].to, matching[0].die);
-        if (res.ok) {
-          state = res.state;
-          playWoodClick(res.step.hit);
+      const targetInfo = compoundTargetsCache.find(item => item.to === ptIdx);
+      if (targetInfo && targetInfo.steps.length > 0) {
+        const applied = applyStepSequence(targetBoard, targetInfo.steps);
+        if (applied.ok) {
+          playWoodClick(applied.anyHit);
           selectedFrom = null;
-          renderAll();
-          if (res.turnComplete) {
-            // Auto-commit if single obvious completion or wait for confirm button?
-            // Let user click Confirm OR auto-commit smoothly after short delay if no more moves?
-            // Keeping Confirm button enabled + highlighting it lets players undo sub-steps before locking!
-            updateTurnControls();
+          if (isGuess) {
+            studyGuessState = applied.state;
+            if (applied.turnComplete) {
+              evaluateStudyGuess();
+            } else {
+              renderAll();
+            }
+          } else {
+            state = applied.state;
+            renderAll();
+            if (applied.turnComplete) updateTurnControls();
           }
           return;
         }
@@ -687,16 +739,22 @@
     // Otherwise select source checker if it has legal moves
     const fromSteps = legalStepsCache.filter(s => s.from === ptIdx);
     if (fromSteps.length > 0) {
-      // Quick-move convenience: if clicking the same selected point again and there is 1 distinct target, move it!
+      // Quick-move convenience: if clicking the same selected point again and there is 1 distinct target total, move it!
       if (selectedFrom === ptIdx) {
-        const distinctTargets = Array.from(new Set(fromSteps.map(s => s.to)));
-        if (distinctTargets.length === 1) {
-          const res = E.applyInteractiveStep(state, fromSteps[0].from, fromSteps[0].to, fromSteps[0].die);
-          if (res.ok) {
-            state = res.state;
-            playWoodClick(res.step.hit);
+        const allTargets = E.getCompoundTargets(targetBoard, ptIdx);
+        if (allTargets.length === 1) {
+          const applied = applyStepSequence(targetBoard, allTargets[0].steps);
+          if (applied.ok) {
+            playWoodClick(applied.anyHit);
             selectedFrom = null;
-            renderAll();
+            if (isGuess) {
+              studyGuessState = applied.state;
+              if (applied.turnComplete) evaluateStudyGuess();
+              else renderAll();
+            } else {
+              state = applied.state;
+              renderAll();
+            }
             return;
           }
         }
@@ -768,7 +826,8 @@
     }
   }
 
-  function finishCommitTurn(stepsOverride, fairness) {
+  function finishCommitTurn(stepsOverride, fairness, opts) {
+    const fromRemote = !!(opts && opts.fromRemote);
     const beforeSnap = E.cloneState(state);
     if (beforeSnap.turnStartBoard) {
       beforeSnap.points = beforeSnap.turnStartBoard.points.slice();
@@ -785,7 +844,7 @@
     viewHistoryIdx = null;
     evalResult = null;
 
-    if (mode === 'online' && pvp && pvp.connected && !stepsOverride) {
+    if (mode === 'online' && pvp && pvp.connected && !fromRemote) {
       const lastH = state.history[state.history.length - 1];
       pvp.sendToPeer({ type: 'turn-commit', steps: lastH.steps, dice: lastH.dice, side: lastH.side });
       broadcastPublicState();
@@ -952,10 +1011,20 @@
     }
     if (undoStack.length === 0) return;
     redoStack.push(E.cloneState(state));
-    state = undoStack.pop();
+    let prev = undoStack.pop();
+    if (mode === 'ai') {
+      // Skip AI-only turns so a single Undo returns straight to the human's own playable turn
+      while (prev && prev.turn !== humanSide && prev.phase !== 'opening' && undoStack.length > 0) {
+        prev = undoStack.pop();
+      }
+      state = prev;
+      reviewPaused = !(state.turn === humanSide || state.phase === 'opening');
+    } else {
+      state = prev;
+      reviewPaused = false;
+    }
     viewHistoryIdx = null;
     selectedFrom = null;
-    reviewPaused = true;
     saveLocalState();
     computeEvalIfNeeded();
     renderAll();
@@ -1073,13 +1142,14 @@
     const isRoll = canAct && (state.phase === 'opening' || state.phase === 'roll');
     const isMove = canAct && state.phase === 'move';
     const isCube = canAct && state.phase === 'cube';
+    const isGuessUndoable = mode === 'study' && studyGuessMode && studyGuessState && studyGuessState.pendingSteps.length > 0;
 
     $('rollBtn').hidden = !isRoll;
     $('rollBtn').disabled = awaitingRollFair;
     $('doubleBtn').hidden = !(canAct && E.canOfferDouble(state));
     $('takeDoubleBtn').hidden = !isCube;
     $('dropDoubleBtn').hidden = !isCube;
-    $('undoStepBtn').hidden = !(isMove && state.pendingSteps.length > 0);
+    $('undoStepBtn').hidden = !((isMove && state.pendingSteps.length > 0) || isGuessUndoable);
     const legalMore = isMove ? E.getLegalInteractiveSteps(state) : [];
     const canConfirm = isMove && (legalMore.length === 0 || state.off[E.sideIndex(state.turn)] === 15);
     $('confirmTurnBtn').hidden = !canConfirm;
@@ -1144,6 +1214,8 @@
     studyItem = item;
     studyStepIdx = 0;
     studyGuessMode = false;
+    studyGuessState = null;
+    studyGuessFeedback = null;
     studyReturnSnapshot = null;
     studyStates = [E.cloneState(parsed.state)];
 
@@ -1165,11 +1237,94 @@
     renderAll();
   }
 
+  function prepareStudyGuessState() {
+    selectedFrom = null;
+    studyGuessFeedback = null;
+    if (!studyGuessMode || !studyItem || studyStepIdx >= studyItem.moves.length) {
+      studyGuessState = null;
+      return;
+    }
+    const mv = studyItem.moves[studyStepIdx];
+    const base = E.cloneState(studyStates[studyStepIdx]);
+    base.turn = mv.side;
+    base.phase = 'roll';
+    base.dice = null;
+    const rolled = E.applyRoll(base, mv.dice[0], mv.dice[1]);
+    studyGuessState = rolled.ok ? rolled.state : null;
+  }
+
+  function evaluateStudyGuess() {
+    if (!studyItem || !studyGuessState || studyStepIdx >= studyItem.moves.length) return;
+    const mv = studyItem.moves[studyStepIdx];
+    const expectedBoard = studyStates[studyStepIdx + 1];
+    const playerKey = E.boardKey(studyGuessState);
+    const expectedKey = E.boardKey(expectedBoard);
+    const playerNotation = E.formatStepsNotation(studyGuessState.pendingSteps, mv.side);
+
+    if (playerKey === expectedKey) {
+      studyGuessFeedback = {
+        ok: true,
+        text: `${t('studyGuessCorrect')} ${mv.dice[0]}${mv.dice[1]}: ${mv.move} — ${localizedObj(mv.note)}`
+      };
+      studyGuessState = null;
+      studyStepIdx = Math.min(studyStates.length - 1, studyStepIdx + 1);
+      showToast(t('studyGuessCorrect'));
+    } else {
+      let eqDiffStr = '';
+      try {
+        const startSnap = E.cloneState(studyStates[studyStepIdx]);
+        startSnap.turn = mv.side;
+        startSnap.phase = 'roll';
+        startSnap.dice = null;
+        const rolled = E.applyRoll(startSnap, mv.dice[0], mv.dice[1]);
+        if (rolled.ok) {
+          const ev = AI.evaluatePosition(rolled.state, 6, { opponentLevel: 6, twoPlyK: 2 });
+          const bestTurn = ev.turns.find(tr => E.boardKey(tr.board) === expectedKey) || ev.turns[0];
+          const playerTurn = ev.turns.find(tr => E.boardKey(tr.board) === playerKey);
+          if (bestTurn && playerTurn) {
+            const diff = playerTurn.displayEquity - bestTurn.displayEquity;
+            const sgn = diff >= 0 ? '+' : '';
+            eqDiffStr = ` (${sgn}${diff.toFixed(3)} ${t('evalEquity')})`;
+          }
+        }
+      } catch { /* ignore */ }
+      studyGuessFeedback = {
+        ok: false,
+        text: `${t('studyGuessMiss')} (${playerNotation}${eqDiffStr}) · ${t('studyGuessBest')}: ${mv.move} — ${localizedObj(mv.note)}`
+      };
+      // Re-arm the same step so the player can retry immediately or click Next
+      const retryBase = E.cloneState(studyStates[studyStepIdx]);
+      retryBase.turn = mv.side;
+      retryBase.phase = 'roll';
+      retryBase.dice = null;
+      const retryRolled = E.applyRoll(retryBase, mv.dice[0], mv.dice[1]);
+      studyGuessState = retryRolled.ok ? retryRolled.state : null;
+      showToast(t('studyGuessMiss'));
+    }
+    updateStudyUI();
+    renderAll();
+  }
+
   function updateStudyUI() {
     if (!studyItem) return;
     $('studyTitle').textContent = localizedObj(studyItem.title);
-    const mv = studyStepIdx > 0 ? studyItem.moves[studyStepIdx - 1] : null;
-    $('studyNote').textContent = mv ? `${mv.dice[0]}${mv.dice[1]}: ${mv.move} — ${localizedObj(mv.note)}` : localizedObj(studyItem.desc);
+    const noteEl = $('studyNote');
+    noteEl.classList.remove('is-correct', 'is-miss');
+    if (studyGuessMode) {
+      if (studyGuessFeedback) {
+        noteEl.textContent = studyGuessFeedback.text;
+        noteEl.classList.add(studyGuessFeedback.ok ? 'is-correct' : 'is-miss');
+      } else if (studyStepIdx < studyItem.moves.length) {
+        const nextMv = studyItem.moves[studyStepIdx];
+        const who = nextMv.side === E.WHITE ? t('shortWhite') : t('shortBlack');
+        noteEl.textContent = `${who} (${nextMv.dice[0]}-${nextMv.dice[1]}): ${t('studyGuessPrompt')}`;
+      } else {
+        noteEl.textContent = t('studyGuessDone');
+      }
+    } else {
+      const mv = studyStepIdx > 0 ? studyItem.moves[studyStepIdx - 1] : null;
+      noteEl.textContent = mv ? `${mv.dice[0]}${mv.dice[1]}: ${mv.move} — ${localizedObj(mv.note)}` : localizedObj(studyItem.desc);
+    }
     $('studyGuessBtn').setAttribute('aria-pressed', String(studyGuessMode));
     $('studyEvalBtn').setAttribute('aria-pressed', String(showEval));
     computeEvalIfNeeded();
@@ -1284,13 +1439,18 @@
   }
 
   async function shareApp(anchorEl, withOutcome) {
-    const url = cleanPublicUrl();
+    const url = withOutcome && state.over ? buildShareUrl() : cleanPublicUrl();
     const title = t('title');
     let text = t('shareAppText');
     if (withOutcome && state.over) {
       const winnerName = state.winner === E.WHITE ? t('shortWhite') : t('shortBlack');
       const wtKey = state.winType === 3 ? 'statusWinBackgammon' : (state.winType === 2 ? 'statusWinGammon' : (state.winType === 4 ? 'statusWinDrop' : 'statusWinSingle'));
-      text = `${title} — ${winnerName} ${t(wtKey)}`;
+      const totalTurns = state.history ? state.history.length : 0;
+      const totalHits = state.history ? state.history.reduce((acc, h) => acc + (h.hits || 0), 0) : 0;
+      const allFair = state.fairnessLog && state.fairnessLog.length > 0 && state.fairnessLog.every(r => P2P.verifyFairnessRecord(r));
+      const details = [`${totalTurns} ${t('shareReportTurns')}`, `${totalHits} ${t('shareReportHits')}`];
+      if (allFair) details.push(t('shareReportFair'));
+      text = `${title} — ${winnerName} ${t(wtKey)} (${details.join(' · ')})`;
     }
     if (navigator.share) {
       try {
@@ -1300,7 +1460,7 @@
         if (err && err.name === 'AbortError') return;
       }
     }
-    await copyText(url, anchorEl, t('shareLinkCopied'));
+    await copyText(withOutcome && state.over ? `${text}\n${url}` : url, anchorEl, t('shareLinkCopied'));
   }
 
   function downloadTxtFile(filename, content) {
@@ -1406,7 +1566,7 @@
   function handleP2PMessage(msg) {
     if (msg.type === 'turn-commit') {
       const lastFair = state.fairnessLog[state.fairnessLog.length - 1] || null;
-      finishCommitTurn(msg.steps, lastFair);
+      finishCommitTurn(msg.steps, lastFair, { fromRemote: true });
     } else if (msg.type === 'undo-req') {
       pendingConsent = { kind: 'undo' };
       $('pvpConsentText').textContent = t('pvpUndoReq');
@@ -1487,6 +1647,8 @@
     });
     $('quickShareBtn').addEventListener('click', () => {
       $('ioRoomRow').hidden = !(mode === 'online' && pvp && pvp.roomCode);
+      if ($('ioDialogTitle')) $('ioDialogTitle').textContent = t('shareTitle');
+      if ($('ioAdvancedDetails')) $('ioAdvancedDetails').open = false;
       $('ioDialog').showModal();
     });
     $('help').addEventListener('click', () => $('helpDialog').showModal());
@@ -1512,18 +1674,79 @@
       $('shareResultBtn').addEventListener('click', e => shareApp(e.currentTarget, true));
     }
     document.addEventListener('keydown', e => {
-      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.defaultPrevented || e.altKey) return;
       const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) return;
+
+      const anyDialogOpen = !!document.querySelector('dialog[open]');
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+        if (anyDialogOpen) return;
+        e.preventDefault();
+        if (mode === 'study' && studyGuessMode && studyGuessState && studyGuessState.pendingSteps.length > 0) {
+          const r = E.undoPendingStep(studyGuessState);
+          if (r.ok) { studyGuessState = r.state; selectedFrom = null; renderAll(); }
+        } else {
+          handleUndo();
+        }
+        return;
+      }
+      if (e.ctrlKey || e.metaKey) return;
       if (e.key === '?' && !$('helpDialog').open) {
         e.preventDefault();
         $('helpDialog').showModal();
+        return;
+      }
+      if (anyDialogOpen) return;
+
+      if (e.key === 'Escape') {
+        if (selectedFrom !== null) {
+          selectedFrom = null;
+          renderBoard();
+        }
+        return;
+      }
+      if (e.key === ' ' || e.code === 'Space') {
+        if (!$('rollBtn').hidden && !$('rollBtn').disabled) {
+          e.preventDefault();
+          handleRollClick();
+        } else if (!$('confirmTurnBtn').hidden) {
+          e.preventDefault();
+          finishCommitTurn();
+        }
+        return;
+      }
+      if (e.key === 'z' || e.key === 'Z') {
+        e.preventDefault();
+        if (mode === 'study' && studyGuessMode && studyGuessState && studyGuessState.pendingSteps.length > 0) {
+          const r = E.undoPendingStep(studyGuessState);
+          if (r.ok) { studyGuessState = r.state; selectedFrom = null; renderAll(); }
+        } else if (!$('undoStepBtn').hidden) {
+          const r = E.undoPendingStep(state);
+          if (r.ok) { state = r.state; selectedFrom = null; renderAll(); }
+        } else {
+          handleUndo();
+        }
+        return;
+      }
+      if (mode === 'study') {
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          $('studyPrevBtn').click();
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          $('studyNextBtn').click();
+        }
       }
     });
 
     // Turn controls
     $('rollBtn').addEventListener('click', handleRollClick);
     $('undoStepBtn').addEventListener('click', () => {
+      if (mode === 'study' && studyGuessMode && studyGuessState) {
+        const r = E.undoPendingStep(studyGuessState);
+        if (r.ok) { studyGuessState = r.state; selectedFrom = null; renderAll(); }
+        return;
+      }
       const r = E.undoPendingStep(state);
       if (r.ok) { state = r.state; selectedFrom = null; renderAll(); }
     });
@@ -1629,7 +1852,16 @@
     $('newGameBtn').addEventListener('click', () => {
       $('newGameDialog').close();
       clearAiTimer();
-      if (mode === 'study' || mode === 'setup') mode = 'ai';
+      if (mode === 'online' || mode === 'spectate' || pvp) {
+        if (pvp) { pvp.destroy(); pvp = null; }
+        $('pvpRoomBadge').hidden = true;
+        $('pvpActiveRoom').hidden = true;
+        $('ioRoomRow').hidden = true;
+        mode = 'ai';
+        showToast(t('pvpLeftRoom'));
+      } else if (mode === 'study' || mode === 'setup') {
+        mode = 'ai';
+      }
       flipped = humanSide === E.BLACK;
       state = E.createInitialState({ useCube: useCubePref });
       undoStack = [];
@@ -1666,6 +1898,8 @@
     $('notationBtn').addEventListener('click', () => {
       $('gameDialog').close();
       $('ioRoomRow').hidden = !(mode === 'online' && pvp && pvp.roomCode);
+      if ($('ioDialogTitle')) $('ioDialogTitle').textContent = t('notationTitle');
+      if ($('ioAdvancedDetails')) $('ioAdvancedDetails').open = true;
       $('ioDialog').showModal();
     });
 
@@ -1764,8 +1998,20 @@
     });
     $('pvpCopyInviteBtn').addEventListener('click', e => pvp && copyText(buildShareUrl({ room: pvp.roomCode }), e.currentTarget));
     $('pvpCopySpectateBtn').addEventListener('click', e => pvp && copyText(buildShareUrl({ room: pvp.roomCode, spectate: '1' }), e.currentTarget));
+    function resetResignConfirm() {
+      resignConfirmArmed = false;
+      if (resignConfirmTimer) { clearTimeout(resignConfirmTimer); resignConfirmTimer = null; }
+      if ($('pvpResignBtn')) $('pvpResignBtn').textContent = t('pvpResign');
+    }
     $('pvpResignBtn').addEventListener('click', () => {
       if (mode !== 'online' || !pvp) return;
+      if (!resignConfirmArmed) {
+        resignConfirmArmed = true;
+        $('pvpResignBtn').textContent = t('pvpResignConfirm');
+        resignConfirmTimer = setTimeout(resetResignConfirm, 3000);
+        return;
+      }
+      resetResignConfirm();
       const r = E.resignGame(state, pvpMySide);
       if (r.ok) { state = r.state; pvp.sendToPeer({ type: 'resign' }); renderAll(); $('pvpDialog').close(); }
     });
@@ -1810,11 +2056,24 @@
         renderStudyList();
       });
     }
-    $('studyFirstBtn').addEventListener('click', () => { stopStudyPlay(); studyStepIdx = 0; updateStudyUI(); renderAll(); });
-    $('studyPrevBtn').addEventListener('click', () => { stopStudyPlay(); if (studyStepIdx > 0) studyStepIdx--; updateStudyUI(); renderAll(); });
-    $('studyNextBtn').addEventListener('click', () => { stopStudyPlay(); if (studyStepIdx < studyStates.length - 1) studyStepIdx++; updateStudyUI(); renderAll(); });
+    $('studyFirstBtn').addEventListener('click', () => { stopStudyPlay(); studyStepIdx = 0; prepareStudyGuessState(); updateStudyUI(); renderAll(); });
+    $('studyPrevBtn').addEventListener('click', () => { stopStudyPlay(); if (studyStepIdx > 0) studyStepIdx--; prepareStudyGuessState(); updateStudyUI(); renderAll(); });
+    $('studyNextBtn').addEventListener('click', () => {
+      stopStudyPlay();
+      if (studyGuessMode && !studyGuessState && studyGuessFeedback && studyGuessFeedback.ok && studyItem && studyStepIdx < studyItem.moves.length) {
+        prepareStudyGuessState();
+      } else if (studyStepIdx < studyStates.length - 1) {
+        studyStepIdx++;
+        prepareStudyGuessState();
+      }
+      updateStudyUI();
+      renderAll();
+    });
     $('studyPlayBtn').addEventListener('click', () => {
       if (studyPlaying) { stopStudyPlay(); return; }
+      studyGuessMode = false;
+      studyGuessState = null;
+      studyGuessFeedback = null;
       studyPlaying = true;
       $('studyPlayBtn').setAttribute('aria-pressed', 'true');
       studyPlayTimer = setInterval(() => {
@@ -1828,9 +2087,23 @@
       }, 1100);
     });
     $('studyEvalBtn').addEventListener('click', () => { showEval = !showEval; updateStudyUI(); renderAll(); });
-    $('studyGuessBtn').addEventListener('click', () => { studyGuessMode = !studyGuessMode; updateStudyUI(); });
+    $('studyGuessBtn').addEventListener('click', () => {
+      stopStudyPlay();
+      studyGuessMode = !studyGuessMode;
+      if (studyGuessMode) {
+        prepareStudyGuessState();
+      } else {
+        studyGuessState = null;
+        studyGuessFeedback = null;
+      }
+      updateStudyUI();
+      renderAll();
+    });
     $('studyTakeoverBtn').addEventListener('click', () => {
       stopStudyPlay();
+      studyGuessMode = false;
+      studyGuessState = null;
+      studyGuessFeedback = null;
       studyReturnSnapshot = { item: studyItem, states: studyStates, stepIdx: studyStepIdx };
       state = E.cloneState(studyStates[studyStepIdx]);
       mode = 'ai';
@@ -1840,7 +2113,14 @@
     });
     $('studyFlipBtn').addEventListener('click', () => { flipped = !flipped; renderBoard(); });
     $('studyListBtn').addEventListener('click', openStudyLibrary);
-    $('studyExitBtn').addEventListener('click', () => { stopStudyPlay(); mode = 'ai'; renderAll(); });
+    $('studyExitBtn').addEventListener('click', () => {
+      stopStudyPlay();
+      studyGuessMode = false;
+      studyGuessState = null;
+      studyGuessFeedback = null;
+      mode = 'ai';
+      renderAll();
+    });
 
     // Setup controls
     $('setupToolWhite').addEventListener('click', () => { setupTool = 'white'; updateSetupUI(); });

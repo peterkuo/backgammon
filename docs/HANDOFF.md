@@ -39,3 +39,11 @@
 - **正式網址 / Pages**：[https://peterkuo.github.io/backgammon/](https://peterkuo.github.io/backgammon/)（`main` / `/` 已啟用）
 - **交付版本**：`v002`（程式提交 `515bb18b88b868479b044040f60a9d9ac2fad120`，純交接紀錄不升版）
 - **公開目錄佇列**：已投遞進 `webapp-kit` `directory-queue`，待全批補推完成後合批同步至 `webApps`。
+
+## 審查意見修繕紀錄（`v003`，2026-12-26）
+- **修繕依據**：`docs/REVIEW.md`（原評分 79）Top 3 升級與關鍵 Bug 修補：
+  1. **P2P `noMoves` 斷步同步漏洞**：`finishCommitTurn()` 改以明確 `opts.fromRemote` 判斷是否發送 `turn-commit`，修復無合法步自動跳過回合時漏傳封包導致雙邊卡死；線上模式點 `#newGameBtn` 時同步安全斷房並切回單人模式；線上認輸按鈕加入 3 秒二次點擊防誤觸確認（R099）。
+  2. **研究模式「猜這步」閉環**：開啟 `#studyGuessBtn` 時隱藏 `#studyNote` 正解，改以互動骰盤讓玩家於棋盤走完該手（支援多骰直達與撤回單步），自動比對題庫正解並顯示與正解之 Equity 差距；答錯保留重試狀態、答對推進下一步。
+  3. **單人 AI 悔棋與多骰一鍵直達＋快捷鍵**：AI 模式點 `Undo` 直接退回人類可操作回合避免卡在 AI 凍結態；`engine.js` 新增 `getCompoundTargets()` 支援單子 2–4 顆骰複合路徑高亮與一鍵直達；新增 `Space`（擲骰／確認）、`Z` / `Ctrl+Z`（撤回單步／悔棋）、`Esc`（取消選子）、`← / →`（打譜上下步）快捷鍵。
+  4. **介面減法與視覺止抖**：固定棋盤 1–24 點號依底部視角（`flipped`）不再隨換手閃跳並補上極淡行進箭頭；`#evalSpeedSelect` 移入 `#evalPanel` 標題列內（開啟評估才顯示）；`#quickShareBtn` 精簡為純分享／QR／戰報視窗（終局戰報附手數、吃子數與 SHA-256 驗證通過標記），專業 `XGID / GNUBG / 匯入` 收進 `<details>` 進階折疊區（由 `Modes → 存／讀棋譜` 開啟時自動展開）。
+- **離線單檔與自動化驗收**：已以 `node tools/offline.mjs` 重建 `offline.html`（`v003`）；`tools/verify.mjs` 8/8 PASS、`tests/audit-all.mjs` 5/5 PASS、`stability-lint.mjs backgammon` 0 error / 0 warn、`stability-smoke.mjs backgammon` 5/5 gates PASS。

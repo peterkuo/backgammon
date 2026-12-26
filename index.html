@@ -92,7 +92,13 @@
 
     <aside class="side-col">
       <div id="evalPanel" class="eval-panel" hidden>
-        <div class="eval-summary" id="evalSummary"></div>
+        <div class="eval-head">
+          <div class="eval-summary" id="evalSummary"></div>
+          <select id="evalSpeedSelect" class="eval-mini-sel" aria-label="Evaluation depth">
+            <option value="fast" data-text="evalFast">Fast</option>
+            <option value="deep" selected data-text="evalDeep">Deep</option>
+          </select>
+        </div>
         <div class="eval-list" id="evalList"></div>
       </div>
 
@@ -118,10 +124,6 @@
             <span class="btn-icon" aria-hidden="true">◎</span>
             <span class="btn-label" data-text="evaluate">Evaluate</span>
           </button>
-          <select id="evalSpeedSelect" class="eval-mini-sel" aria-label="Evaluation depth">
-            <option value="fast" data-text="evalFast">Fast</option>
-            <option value="deep" selected data-text="evalDeep">Deep</option>
-          </select>
         </div>
         <div id="bottomEndSlot" class="end-slot">
           <button id="newGameQuickBtn" type="button" aria-haspopup="dialog">
@@ -297,11 +299,10 @@
   <!-- Save / Load / Share Dialog (#ioDialog) -->
   <dialog id="ioDialog" aria-labelledby="ioDialogTitle">
     <form method="dialog" class="dialog-head">
-      <h2 id="ioDialogTitle" data-text="notationTitle">Save / Load notation</h2>
+      <h2 id="ioDialogTitle" data-text="shareTitle">Share</h2>
       <button type="submit" class="icon-close" aria-label="Close">×</button>
     </form>
     <div class="notation-section">
-      <h3 data-text="exportTitle">Export &amp; Share</h3>
       <div id="ioRoomRow" class="export-grid" hidden>
         <button id="ioCopyRoomBtn" type="button" class="small-btn" data-text="pvpCopyInvite">Copy room link</button>
         <button id="ioCopySpectateBtn" type="button" class="small-btn" data-text="pvpCopySpectate">Copy spectate link</button>
@@ -313,29 +314,36 @@
         </button>
         <button id="copyShareUrlBtn" type="button" class="small-btn" data-text="copyShareUrl">Copy position link</button>
         <button id="showQrBtn" type="button" class="small-btn" data-text="showQr">QR Code</button>
-        <button id="copyXgidBtn" type="button" class="small-btn" data-text="copyXgid">Copy XGID</button>
-        <button id="copyGnubgBtn" type="button" class="small-btn" data-text="copyGnubg">Copy GNUBG ID</button>
         <button id="copyTranscriptBtn" type="button" class="small-btn" data-text="copyTranscript">Copy transcript</button>
         <button id="downloadTxtBtn" type="button" class="small-btn" data-text="downloadTxt">Save .txt</button>
       </div>
     </div>
-    <div class="notation-section">
-      <div class="import-head">
-        <h3 data-text="importTitle">Import XGID / GNUBG ID / Transcript</h3>
-        <label class="file-btn small-btn">
-          <span data-text="loadFile">Open file</span>
-          <input id="importFile" type="file" accept=".txt,.xgid,.sgf,text/plain" hidden>
-        </label>
+    <details id="ioAdvancedDetails" class="io-advanced">
+      <summary data-text="ioAdvancedTitle">Advanced notation (XGID / GNUBG / Import)</summary>
+      <div class="io-advanced-body">
+        <div class="export-grid">
+          <button id="copyXgidBtn" type="button" class="small-btn" data-text="copyXgid">Copy XGID</button>
+          <button id="copyGnubgBtn" type="button" class="small-btn" data-text="copyGnubg">Copy GNUBG ID</button>
+        </div>
+        <div class="notation-section">
+          <div class="import-head">
+            <h3 data-text="importTitle">Import XGID / GNUBG ID / Transcript</h3>
+            <label class="file-btn small-btn">
+              <span data-text="loadFile">Open file</span>
+              <input id="importFile" type="file" accept=".txt,.xgid,.sgf,text/plain" hidden>
+            </label>
+          </div>
+          <p class="muted" data-text="importHint"></p>
+          <textarea id="importInput" rows="4" spellcheck="false" dir="ltr" placeholder="XGID=... or GNUBG Position ID or 1. W 31: 8/5 6/5"></textarea>
+          <div class="import-actions">
+            <button id="applyImportBtn" type="button" class="small-btn primary-btn" data-text="importApply">Play now</button>
+            <button id="importToStudyBtn" type="button" class="small-btn" data-text="importToStudy">Study replay</button>
+            <button id="importToSetupBtn" type="button" class="small-btn" data-text="importToSetup">Edit in Setup</button>
+          </div>
+          <p id="importStatus" class="inline-status" role="status"></p>
+        </div>
       </div>
-      <p class="muted" data-text="importHint"></p>
-      <textarea id="importInput" rows="4" spellcheck="false" dir="ltr" placeholder="XGID=... or GNUBG Position ID or 1. W 31: 8/5 6/5"></textarea>
-      <div class="import-actions">
-        <button id="applyImportBtn" type="button" class="small-btn primary-btn" data-text="importApply">Play now</button>
-        <button id="importToStudyBtn" type="button" class="small-btn" data-text="importToStudy">Study replay</button>
-        <button id="importToSetupBtn" type="button" class="small-btn" data-text="importToSetup">Edit in Setup</button>
-      </div>
-      <p id="importStatus" class="inline-status" role="status"></p>
-    </div>
+    </details>
   </dialog>
 
   <!-- Two-Player (Local & Online P2P) Dialog -->
