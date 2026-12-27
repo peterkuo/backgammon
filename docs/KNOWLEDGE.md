@@ -49,4 +49,4 @@
 
 ## 📥 第四層：近期討論收件區（待壓縮）
 
-- （目前無待壓縮項；2026-12-25 完成 R2 規範升級 `v002` 後已同步壓縮整理至前三層。）
+- `2026-12-27`（v006 / Wave 1 金絲雀 v2+R163）：修復 `.board-stage { flex: 1 1 0; }` 在手機直向塌陷成 `0px` 遭 `#turnControls`/`#moveLog`/`#playBar` 疊蓋 `293px` 之嚴重破版（改為 `flex: 0 0 auto`＋`#moveLog` 吃彈性剩餘高度＋`#playBar` 貼底 `48px`），並將 `#language` 收進「？」消除 `header-language-select` 警告且頂列縮為 `44px`；實作 R163 護眼背景色票＋自訂 WCAG 對比推導（保留既有木盤主題）、`#evalBar` 細長勝率條、猜招 ±3% 好手同認與 `?challenge=1`、賽後 3 大失誤覆盤＋`backgammon.mistakes`、Pointer 拖曳上偏 `30px` 及新局 3 秒確認。另投遞 `R164`/`R165`/`R171` 助後續 31 款棋類避坑。

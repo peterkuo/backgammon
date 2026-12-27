@@ -2,7 +2,7 @@
 
 ## 目標與使用情境
 - 全裝置靜態 PWA（桌機左側 100% 純棋盤滿版、右側收齊所有控制列，對齊象棋母版；手機單欄直式 0px 溢出）。
-- 版本：`v005`（MIT License，已建倉並啟用 GitHub Pages）。
+- 版本：`v006`（MIT License，已建倉並啟用 GitHub Pages）。
 
 ## 使用者已確認偏好與決策
 - 標準 24 格規則（吃單子進 Bar、必先由 Bar 進場、雙骰 4 步、必用完最多骰／僅用一顆時必用大點、內盤全收齊始可收子、1×/2×/3× 計分）。
@@ -58,6 +58,22 @@
   - 已透過 `audit.mjs submit` 正式登記共通規範提案 **`R107`**（event `2787`），建議於 `TWO-PLAYER-GAME-SPEC.md` 明文強調棋盤應盡量滿版放大、單屏完整呈現以保護視力。
   - 已透過本機對話通知姊妹版 `backgammon-master`（conversation `50c0e41f-f37b-42a6-acd4-e24933680b62`）同步上述滿版修繕並排查其截圖中頂部語言選單遺失問題。
 - **驗證結果**：已重建 `offline.html`（`v004`）；`tools/verify.mjs` 8/8 PASS、`tests/audit-all.mjs` 5/5 PASS、`stability-lint.mjs backgammon` 0 error / 0 warn、`stability-smoke.mjs backgammon` 5/5 gates PASS。
+
+## Wave 1 金絲雀先鋒對齊紀錄（`v006`，2026-12-27）
+- **對齊依據**：棋類 `v2` 憲法、`R163` 護眼校準色盤與最新共通規範（`R105`/`R110`/`R115`/`R157`/`R161`）。
+- **核心升級**：
+  1. **手機直向 390×844 5 層 Flex 重構（徹底修復 293px 疊蓋棋盤）**：修復 `.board-stage { flex: 1 1 0; }` 在手機直向塌陷成 `0px` 導致 `#turnControls`（48px）、`#moveLog`（90px）與 `#playBar`（139px）疊蓋棋盤之嚴重破版，改為 `.board-stage { flex: 0 0 auto; }`、`#moveLog { flex: 1 1 auto; min-height: 0; }`、`#playBar { flex: 0 0 auto; margin-top: auto; }` 6 欄緊湊單排 `48px` 高；並將 `<select id="language">` 收進「？」偏好設定（消除 `stability-lint` 警告、頂列從 `78px` 雙行收斂至 `44px` 單行），預設 AI 模式隱藏 `#modeBadge`。
+  2. **R163 護眼背景與功能區同步配色**：於「？」偏好設定（保留既有木質棋盤主題 `#themeSelect`）新增預設暖米白＋5 組護眼高對比色票與自訂 `<input type="color">`（WCAG 相對亮度自動推導 `--surface`/`--surface-2`/`--ink`/`--muted`/`--line`/`--accent`/`--danger`/提示條），深色模式棋盤微降亮度 `0.93` 保清晰度，持久化至 `backgammon.bgTheme`／`backgammon.bgCustom`（18 語系 212 keys 完整）。
+  3. **細長勝率條、猜招 v2、賽後覆盤與拖曳手感**：新增 `#evalBar`（桌機左緣 `10px` 垂直／手機上緣 `4px` 水平，零版面跳動）與 `?` 勝率依據說明；猜招支援 **±3% 勝率好手同認**與 `#shareChallengeBtn`（`?study=<id>&challenge=1` 不破梗直進猜招）；終局手動觸發「覆盤找 3 大失誤」（迷你 SVG 勝率曲線＋點擊跳步）並寫入 `backgammon.mistakes`（`#studyDialog` 新增 `Mistakes` 分頁）；`#boardSvg` 補齊 Pointer 拖曳雙模式（觸控上偏 `30px`、放大 `1.15x`）；進行中點 `#newGameBtn` 加入 3 秒二次確認防誤觸（R099）。
+  4. **金絲雀跨案提案**：已免詢問送出 **`R164`**（`id=2960`）、**`R165`**（`id=2961`）、**`R171`**（`id=2967`）。
+- **已驗收項目（`v006`）**：
+  - `node tools/offline.mjs`：重建 `offline.html`（`v006`）PASS。
+  - `node --test tools/verify.mjs`：**8/8 PASS**（18 語系 212 keys）。
+  - `node --test tests/audit-all.mjs`：**5/5 PASS**（2,000 局差分、不變量對稱、AI 回歸、12/12 隔離突變 KILLED、SHA-256 對抗與觀戰隔離）。
+  - `stability-lint.mjs backgammon`：**0 error(s), 0 warn(s)**。
+  - `stability-smoke.mjs backgammon`：**8/8 gates PASS**。
+  - 無頭 Edge CDP E2E（含 R115 `Browser.setDownloadBehavior: deny`）：0 error；桌機 `1280×800` `#evalBar` 顯示且 `boardShift=0px`、R163 深茶木與自訂 `#112233` 實機生效（`dialog` 同步深色、`--ink: #f2f0eb`）、QR `<svg>` 渲染可見、`#language` 不在 `<header>`、`#otherApps` 在 `?`；手機 `390×844`（預設 / `de` / `ar` RTL）0 溢位、頂列 `44px`、狀態→棋盤間距 `5px`、棋盤與 `#playBar`/`#turnControls`/`#moveLog` **0px 重疊**、底部按鈕 `48px`、開評估 `0px` 位移；`file://` `offline.html` 6 色票正常載入。
+- **下游同步提醒**：本輪異動 UI 與 18 語系（未改 `engine.js` / `ai.js` / `pvp.js`），請協調者後續安排 `../backgammon-master` 單向同步。
 
 ## 象棋母版對齊：左欄 100% 純棋盤滿版重構（`v005`，2026-12-27）
 - **核心升級**：徹底對齊 `xiangqi` 桌機雙欄架構——桌機（`≥901px`）左側 **100% 只放棋盤**（從視窗頂部撐到最底，徹底移除棋盤上方的頂部列／狀態列與下方的擲骰列），所有控制項（`.topbar`、`.status-bar`、`#pvpConsentBanner`、`#turnControls`、`#evalPanel`、`#moveLog`、`#playBar`、`#setupBar`、`#studyBar`）統一收入右側固定寬度欄（`clamp(304px, 24vw, 360px)`）；手機直向（`≤900px`）透過 `.side-col { display: contents; }` 與 `order` 維持「頂部列 → 狀態列 → 滿寬棋盤 → 拇指區擲骰 → 棋譜 → 操作列」黃金單手順序。

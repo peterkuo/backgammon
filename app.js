@@ -11,10 +11,109 @@
   const LANG_KEY = 'backgammon.language';
   const SOUND_KEY = 'backgammon.sound';
   const THEME_KEY = 'backgammon.theme';
+  const BG_THEME_KEY = 'backgammon.bgTheme';
+  const BG_CUSTOM_KEY = 'backgammon.bgCustom';
+  const MISTAKES_KEY = 'backgammon.mistakes';
   const STATE_KEY = CFG.storagePrefix + '.state.v1';
   const STATE_SCHEMA_VERSION = 2;
   const VALID_THEMES = ['walnut', 'sage', 'linen'];
   const VALID_PHASES = ['opening', 'roll', 'move', 'cube'];
+
+  // R163: Eye-care page background & functional chrome palettes (preset + custom WCAG contrast)
+  const BG_PRESETS = {
+    warm: { bg: '#f4f1e8', surface: '#fbf9f4', surface2: '#ede8dc', ink: '#2c2a26', muted: '#5c574e', line: '#d6cebe', accent: '#38574a', accentHover: '#2c463b', accentSoft: '#e3ece7', accentInk: '#ffffff', danger: '#a83c32', bannerBg: '#fdf4df', bannerBorder: '#dcc48c', errBg: '#fdf3f1', errBorder: '#d4b0a9', errInk: '#3d1d19', dark: false },
+    parchment: { bg: '#dfd9cb', surface: '#e8e2d5', surface2: '#d5cebe', ink: '#27231e', muted: '#524b41', line: '#c4bba8', accent: '#355245', accentHover: '#284036', accentSoft: '#d1ded5', accentInk: '#ffffff', danger: '#a82622', bannerBg: '#e4dac5', bannerBorder: '#bba982', errBg: '#ebd6d2', errBorder: '#c99c94', errInk: '#3b1915', dark: false },
+    sage: { bg: '#d3dfd4', surface: '#dfe9e0', surface2: '#c8d6c9', ink: '#1e2820', muted: '#465448', line: '#b4c6b6', accent: '#2c5540', accentHover: '#214231', accentSoft: '#c5dacb', accentInk: '#ffffff', danger: '#a42622', bannerBg: '#dce4d2', bannerBorder: '#aab99b', errBg: '#e6d6d2', errBorder: '#c39c94', errInk: '#381915', dark: false },
+    slate: { bg: '#d4dce3', surface: '#e0e7ed', surface2: '#c8d2dc', ink: '#1d252d', muted: '#47535f', line: '#b2beca', accent: '#2b4f6e', accentHover: '#203d57', accentSoft: '#c8d8e6', accentInk: '#ffffff', danger: '#a42622', bannerBg: '#dce2e8', bannerBorder: '#a9b8c7', errBg: '#e7d7d5', errBorder: '#c39f9a', errInk: '#381915', dark: false },
+    walnut: { bg: '#231f1b', surface: '#2e2923', surface2: '#3a332b', ink: '#f3ece0', muted: '#c2b6a3', line: '#4d443a', accent: '#7da68d', accentHover: '#91b8a0', accentSoft: '#26382e', accentInk: '#141c17', danger: '#e07a72', bannerBg: '#3d301d', bannerBorder: '#695232', errBg: '#422624', errBorder: '#6e3a36', errInk: '#f7d8d4', dark: true },
+    charcoal: { bg: '#161918', surface: '#202523', surface2: '#2a312e', ink: '#eef1ed', muted: '#b1bbb5', line: '#3b4440', accent: '#7bb396', accentHover: '#8fc2a8', accentSoft: '#20362b', accentInk: '#111814', danger: '#e07a72', bannerBg: '#2e2b21', bannerBorder: '#5d5336', errBg: '#3a2220', errBorder: '#683834', errInk: '#f7d8d4', dark: true }
+  };
+
+  function hexToRgb(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+    if (!m) return null;
+    const n = parseInt(m[1], 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function rgbToHex(r, g, b) {
+    const c = v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+    return '#' + c(r) + c(g) + c(b);
+  }
+  function relLum([r, g, b]) {
+    const f = v => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  }
+  function deriveCustomPalette(hex) {
+    const rgb = hexToRgb(hex) || [244, 241, 232];
+    const dark = relLum(rgb) < 0.32;
+    const s = d => rgbToHex(rgb[0] + d, rgb[1] + d, rgb[2] + d);
+    return {
+      bg: rgbToHex(...rgb),
+      surface: s(dark ? 14 : 11),
+      surface2: s(dark ? 26 : -14),
+      ink: dark ? '#f2f0eb' : '#1f1d1a',
+      muted: dark ? '#c2beb5' : '#4a4640',
+      line: s(dark ? 42 : -30),
+      accent: dark ? '#7cb396' : '#2f5242',
+      accentHover: dark ? '#90c4a9' : '#234033',
+      accentSoft: dark ? '#21362b' : '#d2e2d8',
+      accentInk: dark ? '#101814' : '#ffffff',
+      danger: dark ? '#e07a72' : '#a82622',
+      bannerBg: dark ? '#3a301e' : '#f3ead6',
+      bannerBorder: dark ? '#695332' : '#ccb88c',
+      errBg: dark ? '#3d2422' : '#f5ddd9',
+      errBorder: dark ? '#6e3a36' : '#c99b94',
+      errInk: dark ? '#f7d8d4' : '#3d1d19',
+      dark
+    };
+  }
+  function applyBgTheme(key, customHex) {
+    const p = key === 'custom' ? deriveCustomPalette(customHex) : (BG_PRESETS[key] || BG_PRESETS.warm);
+    const rs = document.documentElement.style;
+    rs.setProperty('--bg', p.bg);
+    rs.setProperty('--surface', p.surface);
+    rs.setProperty('--surface-2', p.surface2);
+    rs.setProperty('--ink', p.ink);
+    rs.setProperty('--muted', p.muted);
+    rs.setProperty('--line', p.line);
+    rs.setProperty('--border', p.line);
+    rs.setProperty('--accent', p.accent);
+    rs.setProperty('--accent-hover', p.accentHover);
+    rs.setProperty('--accent-soft', p.accentSoft);
+    rs.setProperty('--accent-ink', p.accentInk);
+    rs.setProperty('--danger', p.danger);
+    rs.setProperty('--banner-bg', p.bannerBg);
+    rs.setProperty('--banner-border', p.bannerBorder);
+    rs.setProperty('--err-bg', p.errBg);
+    rs.setProperty('--err-border', p.errBorder);
+    rs.setProperty('--err-ink', p.errInk);
+    document.body.dataset.bgDark = p.dark ? '1' : '0';
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', p.bg);
+    for (const sw of document.querySelectorAll('.bg-swatch')) {
+      sw.setAttribute('aria-checked', sw.dataset.bgTheme === key ? 'true' : 'false');
+    }
+    if ($('bgColorPicker')) {
+      $('bgColorPicker').value = key === 'custom' && /^#[0-9a-f]{6}$/i.test(customHex || '') ? customHex : p.bg;
+    }
+  }
+  function loadMistakes() {
+    try {
+      const raw = safeStorageGet(MISTAKES_KEY);
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr.filter(x => x && typeof x.xgid === 'string' && Array.isArray(x.moves)).slice(0, 50) : [];
+    } catch { return []; }
+  }
+  function saveMistakeEntry(entry) {
+    try {
+      const list = loadMistakes();
+      const k = `${entry.xgid}|${entry.moves[0]?.move || ''}`;
+      const next = list.filter(x => `${x.xgid}|${x.moves[0]?.move || ''}` !== k);
+      next.unshift({ ...entry, ts: Date.now() });
+      safeStorageSet(MISTAKES_KEY, JSON.stringify(next.slice(0, 50)));
+    } catch { /* ignore */ }
+  }
 
   // ==================== Safe Storage & Error Boundary ====================
   function safeStorageGet(key) {
@@ -101,6 +200,10 @@
   let lang = 'en';
   let soundOn = true;
   let theme = 'walnut';
+  let bgTheme = 'warm';
+  let bgCustom = '#f4f1e8';
+  let newGameArmed = false;
+  let newGameArmTimer = null;
   let mode = 'ai'; // 'ai' | 'local' | 'online' | 'spectate' | 'study' | 'setup'
   let humanSide = E.WHITE;
   let aiLevel = 4;
@@ -1015,6 +1118,7 @@
     const panel = $('evalPanel');
     const summary = $('evalSummary');
     const list = $('evalList');
+    syncEvalBar();
     if (!panel) return;
     if (!showEval || !evalResult || !canUseEval()) {
       panel.hidden = true;
@@ -1052,6 +1156,124 @@
       });
       list.appendChild(row);
     }
+  }
+
+  function syncEvalBar() {
+    const bar = $('evalBar');
+    const fill = $('evalBarFill');
+    if (!bar || !fill) return;
+    const cur = activeBoardState();
+    const show = showEval && !cur.over && !(mode === 'study' && studyGuessMode) && mode !== 'setup' && canUseEval();
+    bar.hidden = !show;
+    if (!show) return;
+    let whitePct = 50;
+    if (evalResult && typeof evalResult.displayWin === 'number') {
+      const sidePct = Math.max(1, Math.min(99, evalResult.displayWin * 100));
+      whitePct = cur.turn === E.WHITE ? sidePct : (100 - sidePct);
+    }
+    const isWide = window.matchMedia && window.matchMedia('(min-width: 901px)').matches;
+    if (isWide) {
+      fill.style.width = '100%';
+      fill.style.height = `${whitePct}%`;
+    } else {
+      fill.style.height = '100%';
+      fill.style.width = `${whitePct}%`;
+    }
+    const lbl = t('evalBarLabel').replace('{pct}', String(Math.round(whitePct)));
+    bar.setAttribute('title', lbl);
+    bar.setAttribute('aria-label', lbl);
+  }
+
+  function syncReviewStrip() {
+    const strip = $('reviewStrip');
+    if (!strip) return;
+    const eligible = mode === 'ai' && state.over && Array.isArray(state.history) && state.history.length >= 2;
+    strip.hidden = !eligible;
+    if (!eligible && $('reviewResults')) {
+      $('reviewResults').hidden = true;
+      if ($('reviewCloseBtn')) $('reviewCloseBtn').hidden = true;
+    }
+  }
+
+  function runPostgameReview() {
+    const hist = state.history || [];
+    const resBox = $('reviewResults');
+    const chartEl = $('reviewChart');
+    const listEl = $('reviewList');
+    const closeBtn = $('reviewCloseBtn');
+    const curve = [];
+    const drops = [];
+    for (let i = 0; i < hist.length; i++) {
+      const h = hist[i];
+      if (!h.dice || !h.boardBefore) continue;
+      const snap = E.createInitialState({ skipOpening: true });
+      snap.points = h.boardBefore.points.slice();
+      snap.bar = h.boardBefore.bar.slice();
+      snap.off = h.boardBefore.off.slice();
+      snap.turn = h.side;
+      snap.dice = [h.dice[0], h.dice[1]];
+      snap.phase = 'move';
+      const ev = AI.evaluatePosition(snap, 6, { opponentLevel: 6, twoPlyK: 1 });
+      if (!ev || !ev.turns || !ev.turns.length) continue;
+      const best = ev.turns[0];
+      const bestWP = h.side === E.WHITE ? best.displayWin * 100 : (1 - best.displayWin) * 100;
+      curve.push(bestWP);
+      const afterBoard = E.cloneBoard(h.boardBefore);
+      const tmp = E.cloneState(snap);
+      const com = E.commitTurn(tmp, h.steps || []);
+      const afterKey = com.ok ? E.boardKey(com.state) : '';
+      const played = ev.turns.find(tr => E.boardKey(tr.board) === afterKey);
+      if (h.side === humanSide && played) {
+        const drop = (best.displayWin - played.displayWin) * 100;
+        if (drop >= 6) {
+          drops.push({ idx: i, move: h.notation, drop: Math.round(drop), xgid: E.toXGID(snap), side: h.side, dice: h.dice, bestMove: best.notation });
+        }
+      }
+    }
+    drops.sort((a, b) => b.drop - a.drop);
+    const top3 = drops.slice(0, 3);
+    for (const d of top3) {
+      saveMistakeEntry({
+        id: `bg-m-${d.idx}-${d.bestMove}`,
+        category: 'mistakes',
+        title: { en: `#${d.idx + 1} ${d.move} (−${d.drop}%)`, 'zh-TW': `第 ${d.idx + 1} 手 ${d.move}（−${d.drop}%）` },
+        desc: { en: 'Saved game mistake', 'zh-TW': '實戰失誤' },
+        xgid: d.xgid,
+        moves: [{ side: d.side, dice: d.dice, move: d.bestMove, note: { en: d.bestMove } }]
+      });
+    }
+    if (chartEl && curve.length > 1) {
+      chartEl.replaceChildren();
+      svgEl('line', { x1: 0, y1: 22, x2: 280, y2: 22, stroke: 'var(--line)', 'stroke-width': 1, 'stroke-dasharray': '4 3' }, chartEl);
+      const pts = curve.map((pct, idx) => `${((idx / Math.max(1, curve.length - 1)) * 280).toFixed(1)},${(4 + ((100 - Math.max(0, Math.min(100, pct))) / 100) * 36).toFixed(1)}`).join(' ');
+      svgEl('polyline', { fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2, points: pts }, chartEl);
+    }
+    if (listEl) {
+      listEl.replaceChildren();
+      if (top3.length === 0) {
+        const sp = document.createElement('span');
+        sp.className = 'muted';
+        sp.textContent = t('reviewNone');
+        listEl.appendChild(sp);
+      } else {
+        for (const d of top3) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'review-mistake-btn';
+          b.textContent = t('reviewMistakeItem').replace('{ply}', String(d.idx + 1)).replace('{move}', d.move).replace('{drop}', String(d.drop));
+          b.addEventListener('click', () => {
+            viewHistoryIdx = d.idx;
+            reviewPaused = true;
+            showEval = true;
+            computeEvalIfNeeded();
+            renderAll();
+          });
+          listEl.appendChild(b);
+        }
+      }
+    }
+    if (resBox) resBox.hidden = false;
+    if (closeBtn) closeBtn.hidden = false;
   }
 
   // ==================== Undo / Forward / Swap ====================
@@ -1167,7 +1389,15 @@
       ai: t('modeAi'), local: t('modeLocal'), online: t('modeOnline'),
       spectate: t('modeSpectate'), study: t('modeStudy'), setup: t('modeSetup')
     };
-    if (badge) badge.textContent = modeMap[mode] || '';
+    if (badge) {
+      if (mode === 'ai') {
+        badge.hidden = true;
+        badge.textContent = '';
+      } else {
+        badge.hidden = false;
+        badge.textContent = modeMap[mode] || '';
+      }
+    }
 
     const wPip = E.pipCount(cur, E.WHITE);
     const bPip = E.pipCount(cur, E.BLACK);
@@ -1231,6 +1461,7 @@
     updateStatusUI();
     updateTurnControls();
     renderEvalPanel();
+    syncReviewStrip();
   }
 
   // ==================== Study Mode ====================
@@ -1244,8 +1475,16 @@
     const box = $('studyList');
     const q = ($('studySearchInput').value || '').trim().toLowerCase();
     box.innerHTML = '';
-    for (const item of CLASSICS) {
-      if (activeStudyCat !== 'all' && item.category !== activeStudyCat) continue;
+    const sourceItems = activeStudyCat === 'mistakes' ? loadMistakes() : CLASSICS;
+    if (activeStudyCat === 'mistakes' && sourceItems.length === 0) {
+      const p = document.createElement('p');
+      p.className = 'muted';
+      p.textContent = t('mistakesEmpty');
+      box.appendChild(p);
+      return;
+    }
+    for (const item of sourceItems) {
+      if (activeStudyCat !== 'all' && activeStudyCat !== 'mistakes' && item.category !== activeStudyCat) continue;
       const title = localizedObj(item.title);
       const desc = localizedObj(item.desc);
       if (q && !title.toLowerCase().includes(q) && !desc.toLowerCase().includes(q)) continue;
@@ -1321,16 +1560,9 @@
     const expectedKey = E.boardKey(expectedBoard);
     const playerNotation = E.formatStepsNotation(studyGuessState.pendingSteps, mv.side);
 
-    if (playerKey === expectedKey) {
-      studyGuessFeedback = {
-        ok: true,
-        text: `${t('studyGuessCorrect')} ${mv.dice[0]}${mv.dice[1]}: ${mv.move} — ${localizedObj(mv.note)}`
-      };
-      studyGuessState = null;
-      studyStepIdx = Math.min(studyStates.length - 1, studyStepIdx + 1);
-      showToast(t('studyGuessCorrect'));
-    } else {
-      let eqDiffStr = '';
+    let isGoodEquiv = false;
+    let eqDiffStr = '';
+    if (playerKey !== expectedKey) {
       try {
         const startSnap = E.cloneState(studyStates[studyStepIdx]);
         startSnap.turn = mv.side;
@@ -1342,12 +1574,34 @@
           const bestTurn = ev.turns.find(tr => E.boardKey(tr.board) === expectedKey) || ev.turns[0];
           const playerTurn = ev.turns.find(tr => E.boardKey(tr.board) === playerKey);
           if (bestTurn && playerTurn) {
+            const winDiff = bestTurn.displayWin - playerTurn.displayWin;
+            if (winDiff <= 0.03) isGoodEquiv = true;
             const diff = playerTurn.displayEquity - bestTurn.displayEquity;
             const sgn = diff >= 0 ? '+' : '';
             eqDiffStr = ` (${sgn}${diff.toFixed(3)} ${t('evalEquity')})`;
           }
         }
       } catch { /* ignore */ }
+    }
+
+    if (playerKey === expectedKey || isGoodEquiv) {
+      const labelPrefix = playerKey === expectedKey ? t('studyGuessCorrect') : t('studyGuessGood');
+      studyGuessFeedback = {
+        ok: true,
+        text: `${labelPrefix} ${mv.dice[0]}${mv.dice[1]}: ${mv.move} — ${localizedObj(mv.note)}`
+      };
+      studyGuessState = null;
+      studyStepIdx = Math.min(studyStates.length - 1, studyStepIdx + 1);
+      showToast(labelPrefix);
+    } else {
+      saveMistakeEntry({
+        id: `bg-g-${studyItem.id || 'c'}-${studyStepIdx}`,
+        category: 'mistakes',
+        title: { en: `${localizedObj(studyItem.title)} · #${studyStepIdx + 1}`, 'zh-TW': `${localizedObj(studyItem.title)} · 第 ${studyStepIdx + 1} 手` },
+        desc: { en: 'Guess miss', 'zh-TW': '猜招答錯' },
+        xgid: E.toXGID(studyStates[studyStepIdx]),
+        moves: [mv]
+      });
       studyGuessFeedback = {
         ok: false,
         text: `${t('studyGuessMiss')} (${playerNotation}${eqDiffStr}) · ${t('studyGuessBest')}: ${mv.move} — ${localizedObj(mv.note)}`
@@ -1707,10 +1961,124 @@
     });
     $('quickShareBtn').addEventListener('click', () => {
       $('ioRoomRow').hidden = !(mode === 'online' && pvp && pvp.roomCode);
+      if ($('shareChallengeBtn')) $('shareChallengeBtn').hidden = !(mode === 'study' && studyItem && studyItem.id);
       if ($('ioDialogTitle')) $('ioDialogTitle').textContent = t('shareTitle');
       if ($('ioAdvancedDetails')) $('ioAdvancedDetails').open = false;
       $('ioDialog').showModal();
     });
+    if ($('shareChallengeBtn')) {
+      $('shareChallengeBtn').addEventListener('click', e => {
+        if (!studyItem || !studyItem.id) return;
+        copyText(buildShareUrl({ study: studyItem.id, challenge: '1' }), e.currentTarget);
+      });
+    }
+    if ($('reviewMistakesBtn')) $('reviewMistakesBtn').addEventListener('click', runPostgameReview);
+    if ($('reviewCloseBtn')) {
+      $('reviewCloseBtn').addEventListener('click', () => {
+        if ($('reviewResults')) $('reviewResults').hidden = true;
+        if ($('reviewCloseBtn')) $('reviewCloseBtn').hidden = true;
+      });
+    }
+    for (const sw of document.querySelectorAll('.bg-swatch')) {
+      sw.addEventListener('click', () => {
+        bgTheme = sw.dataset.bgTheme;
+        safeStorageSet(BG_THEME_KEY, bgTheme);
+        applyBgTheme(bgTheme, bgCustom);
+      });
+    }
+    if ($('bgColorPicker')) {
+      $('bgColorPicker').addEventListener('input', e => {
+        bgTheme = 'custom';
+        bgCustom = e.target.value;
+        safeStorageSet(BG_THEME_KEY, 'custom');
+        safeStorageSet(BG_CUSTOM_KEY, bgCustom);
+        applyBgTheme('custom', bgCustom);
+      });
+    }
+    window.addEventListener('resize', () => syncEvalBar());
+
+    // Pointer Drag-and-Drop dual mode on #boardSvg (touch offset 30px upward, scale 1.15x)
+    const svgBoard = $('boardSvg');
+    let bgDrag = null;
+    let suppressNextBgClick = false;
+    svgBoard.addEventListener('click', ev => {
+      if (suppressNextBgClick) {
+        suppressNextBgClick = false;
+        ev.stopPropagation();
+        ev.preventDefault();
+      }
+    }, true);
+    const hitPointFromClient = (clientX, clientY) => {
+      const r = svgBoard.getBoundingClientRect();
+      if (!r.width || !r.height) return null;
+      const cur = activeBoardState();
+      const hasCube = !!cur.useCube;
+      const leftX = hasCube ? 68 : 14;
+      const svgW = hasCube ? 760 : 706;
+      const sx = ((clientX - r.left) / r.width) * svgW;
+      const sy = ((clientY - r.top) / r.height) * 560;
+      if (sx >= leftX + 632 && sx <= leftX + 688) return E.OFF;
+      if (sx >= leftX + 288 && sx <= leftX + 336) return E.BAR;
+      const isTop = sy < 280;
+      let colIdx = -1;
+      if (sx >= leftX && sx < leftX + 288) colIdx = Math.floor((sx - leftX) / 48);
+      else if (sx >= leftX + 336 && sx < leftX + 624) colIdx = 6 + Math.floor((sx - (leftX + 336)) / 48);
+      if (colIdx < 0 || colIdx > 11) return null;
+      const rawIdx = isTop ? (12 + colIdx) : (11 - colIdx);
+      return flipped ? (23 - rawIdx) : rawIdx;
+    };
+    if (svgBoard) {
+      svgBoard.addEventListener('pointerdown', ev => {
+        if (ev.button !== 0 && ev.pointerType === 'mouse') return;
+        const isGuess = mode === 'study' && studyGuessMode && studyGuessState && studyGuessState.phase === 'move';
+        if (!isGuess && (!canHumanInteract() || state.phase !== 'move')) return;
+        const pt = hitPointFromClient(ev.clientX, ev.clientY);
+        if (pt === null || pt === E.OFF) return;
+        if (!legalStepsCache.some(s => s.from === pt)) return;
+        bgDrag = { id: ev.pointerId, from: pt, sx: ev.clientX, sy: ev.clientY, active: false, ghost: null };
+      });
+      svgBoard.addEventListener('pointermove', ev => {
+        if (!bgDrag || ev.pointerId !== bgDrag.id) return;
+        if (!bgDrag.active && Math.hypot(ev.clientX - bgDrag.sx, ev.clientY - bgDrag.sy) < 8) return;
+        const cur = activeBoardState();
+        const hasCube = !!cur.useCube;
+        const svgW = hasCube ? 760 : 706;
+        if (!bgDrag.active) {
+          bgDrag.active = true;
+          selectedFrom = bgDrag.from;
+          renderBoard();
+          bgDrag.ghost = svgEl('circle', {
+            cx: 0, cy: 0, r: 21,
+            fill: cur.turn === E.WHITE ? 'var(--checker-w)' : 'var(--checker-b)',
+            stroke: '#f6d55c', 'stroke-width': 3, opacity: '0.92', 'pointer-events': 'none'
+          }, svgBoard);
+          try { svgBoard.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
+        }
+        const r = svgBoard.getBoundingClientRect();
+        const lift = ev.pointerType === 'touch' ? 30 : 0;
+        const gx = ((ev.clientX - r.left) / r.width) * svgW;
+        const gy = (((ev.clientY - lift) - r.top) / r.height) * 560;
+        if (bgDrag.ghost) bgDrag.ghost.setAttribute('transform', `translate(${gx},${gy}) scale(1.15)`);
+      });
+      const finishBgDrag = ev => {
+        if (!bgDrag || ev.pointerId !== bgDrag.id) return;
+        const d = bgDrag;
+        bgDrag = null;
+        if (d.ghost && d.ghost.parentNode) d.ghost.remove();
+        if (!d.active) return;
+        suppressNextBgClick = true;
+        setTimeout(() => { suppressNextBgClick = false; }, 120);
+        const lift = ev.pointerType === 'touch' ? 30 : 0;
+        const toPt = hitPointFromClient(ev.clientX, ev.clientY - lift);
+        if (toPt !== null && toPt !== d.from) {
+          onPointClick(toPt);
+        } else {
+          renderBoard();
+        }
+      };
+      svgBoard.addEventListener('pointerup', finishBgDrag);
+      svgBoard.addEventListener('pointercancel', finishBgDrag);
+    }
     $('help').addEventListener('click', () => $('helpDialog').showModal());
     $('soundToggle').addEventListener('change', e => {
       soundOn = e.target.checked;
@@ -1910,6 +2278,19 @@
       $('optCubeOn').setAttribute('aria-pressed', 'true');
     });
     $('newGameBtn').addEventListener('click', () => {
+      const inProgress = state.history && state.history.length > 0 && !state.over;
+      if (inProgress && !newGameArmed) {
+        newGameArmed = true;
+        $('newGameBtn').textContent = t('newGameConfirm');
+        newGameArmTimer = setTimeout(() => {
+          newGameArmed = false;
+          if ($('newGameBtn')) $('newGameBtn').textContent = t('newGame');
+        }, 3000);
+        return;
+      }
+      newGameArmed = false;
+      if (newGameArmTimer) { clearTimeout(newGameArmTimer); newGameArmTimer = null; }
+      $('newGameBtn').textContent = t('newGame');
       $('newGameDialog').close();
       clearAiTimer();
       if (mode === 'online' || mode === 'spectate' || pvp) {
@@ -2225,16 +2606,32 @@
     theme = VALID_THEMES.includes(savedTheme) ? savedTheme : 'walnut';
     document.body.dataset.theme = theme;
     if ($('themeSelect')) $('themeSelect').value = theme;
+    const savedBgTheme = safeStorageGet(BG_THEME_KEY);
+    bgTheme = (savedBgTheme === 'custom' || (savedBgTheme && Object.hasOwn(BG_PRESETS, savedBgTheme))) ? savedBgTheme : 'warm';
+    const savedBgCustom = safeStorageGet(BG_CUSTOM_KEY);
+    bgCustom = (savedBgCustom && /^#[0-9a-f]{6}$/i.test(savedBgCustom)) ? savedBgCustom : '#f4f1e8';
+    applyBgTheme(bgTheme, bgCustom);
 
     loadLocalState();
     initLanguageSelect();
     bindEvents();
 
-    // URL deep links: ?xgid=... or ?room=XXXX(&spectate=1)
+    // URL deep links: ?xgid=..., ?study=ID(&challenge=1), or ?room=XXXX(&spectate=1)
     const params = new URLSearchParams(location.search);
     const xgidParam = params.get('xgid');
+    const studyParam = params.get('study');
     const roomParam = params.get('room');
-    if (xgidParam) {
+    if (studyParam) {
+      const foundStudy = CLASSICS.find(c => c.id === studyParam);
+      if (foundStudy) {
+        enterStudyItem(foundStudy);
+        if (params.get('challenge') === '1') {
+          studyGuessMode = true;
+          prepareStudyGuessState();
+          updateStudyUI();
+        }
+      }
+    } else if (xgidParam) {
       const r = E.fromXGID(xgidParam);
       if (r.ok) {
         state = r.state;
