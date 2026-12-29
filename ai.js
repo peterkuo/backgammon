@@ -297,7 +297,12 @@
     const structTerm = (myStruct.score - oppStruct.score) * 0.34;
     const turnBonus = 0.22; // value of having the roll
 
-    const raw = pipDiff + structTerm + dangerTerm + turnBonus;
+    // A checker on the bar must re-enter before the rest of the side may move.
+    // Account for the missed tempo as the opposing board closes.
+    const entryCost = (made, count) => count * (0.45 + 1.5 * (made / 6) ** 2);
+    const barTerm = entryCost(myStruct.homeMade, board.bar[E.sideIndex(-onRoll)])
+      - entryCost(oppStruct.homeMade, board.bar[E.sideIndex(onRoll)]);
+    const raw = pipDiff + structTerm + dangerTerm + turnBonus + barTerm;
     const win = sigmoid(raw * 0.58);
 
     // Estimate Gammon / Backgammon rates in contact positions
@@ -433,7 +438,11 @@
       for (let i = 0; i < limit; i++) {
         scored[i].ev = evalBoardAfterMyMove2Ply(scored[i].turn.board, side, 1);
       }
-      scored.sort((a, b) => b.ev.equity - a.ev.equity);
+      // Compare refined moves at the same search depth. A one-ply score
+      // outside the shortlist has not paid for the opponent’s best reply.
+      const finalists = scored.splice(0, limit);
+      finalists.sort((a, b) => b.ev.equity - a.ev.equity);
+      scored.unshift(...finalists);
     }
 
     return scored.map(item => {

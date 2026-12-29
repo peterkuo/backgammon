@@ -79,3 +79,7 @@
 - **核心升級**：徹底對齊 `xiangqi` 桌機雙欄架構——桌機（`≥901px`）左側 **100% 只放棋盤**（從視窗頂部撐到最底，徹底移除棋盤上方的頂部列／狀態列與下方的擲骰列），所有控制項（`.topbar`、`.status-bar`、`#pvpConsentBanner`、`#turnControls`、`#evalPanel`、`#moveLog`、`#playBar`、`#setupBar`、`#studyBar`）統一收入右側固定寬度欄（`clamp(304px, 24vw, 360px)`）；手機直向（`≤900px`）透過 `.side-col { display: contents; }` 與 `order` 維持「頂部列 → 狀態列 → 滿寬棋盤 → 拇指區擲骰 → 棋譜 → 操作列」黃金單手順序。
 - **規範與跨專案同步**：已將共通規範提案 **`R107`** 升級至 `rev 2`，明文納入「桌機左側 100% 純棋盤、所有控制項收右欄（對齊象棋母版）」；已同步通知 `backgammon-master` 依 `v005` 架構一併調整。
 - **驗證結果**：已重建 `offline.html`（`v005`）；`tools/verify.mjs` 8/8 PASS、`stability-lint.mjs backgammon` 0 error / 0 warn、`stability-smoke.mjs backgammon` 5/5 gates PASS。
+
+## v007 回歸檢查
+
+L6 將重新進場的等待代價納入估值，同深度比較候選走法。保留原本 21 種擲骰、配對對局、強制收子及延遲門檻。
