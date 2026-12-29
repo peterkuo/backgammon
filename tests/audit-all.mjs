@@ -433,3 +433,24 @@ test('Gate 5: FIPS 180-4 SHA-256 vectors, Commit-Reveal adversarial attacks & sp
   assert.ok(!json.includes(active.local.secret), 'Unrevealed secret must NEVER leak to spectators');
   assert.ok(!json.includes(active.local.nonce), 'Unrevealed nonce must NEVER leak to spectators');
 });
+
+test('Fast, deep and review recommendations rank comparable scores', () => {
+  for (const [low, high] of E.ALL_21_ROLLS) {
+    if (low === high) continue;
+    const state = E.applyOpeningRoll(E.createInitialState(), high, low).state;
+    const count = E.generateLegalTurns(state.turnStartBoard || state, state.turn, state.dice).length;
+    for (const twoPlyK of [1, 2, 6, 12]) {
+      for (const opponentLevel of [3, 6]) {
+        const result = AI.evaluatePosition(state, 6, { twoPlyK, opponentLevel });
+        assert.equal(result.turns.length, Math.min(6, count));
+        assert.equal(result.bestTurn, result.turns[0]);
+        assert.equal(result.displayEquity, result.bestTurn.displayEquity);
+        assert.equal(result.displayWin, result.bestTurn.displayWin);
+        for (let i = 1; i < result.turns.length; i++) {
+          assert.ok(result.turns[i - 1].displayEquity >= result.turns[i].displayEquity,
+            [low, high, twoPlyK, opponentLevel, i].join('/'));
+        }
+      }
+    }
+  }
+});

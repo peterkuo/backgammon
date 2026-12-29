@@ -1110,7 +1110,7 @@
       return;
     }
     const oppLevel = mode === 'ai' ? aiLevel : 6;
-    const twoPlyK = evalSpeed === 'fast' ? 2 : 6;
+    const twoPlyK = evalSpeed === 'fast' ? 6 : 12;
     evalResult = AI.evaluatePosition(cur, 6, { opponentLevel: oppLevel, twoPlyK });
   }
 

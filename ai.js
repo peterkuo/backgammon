@@ -434,15 +434,14 @@
     // 2-ply refinement for L6 (and Evaluate) — always full 21 rolls (never skip rolls!)
     const twoPlyK = o.twoPlyK != null ? o.twoPlyK : cfg.twoPlyK;
     if (twoPlyK > 0 && scored.length > 1) {
-      const limit = Math.min(twoPlyK, scored.length);
+      const limit = o.shortlist ? Math.min(twoPlyK, scored.length) : scored.length;
       for (let i = 0; i < limit; i++) {
         scored[i].ev = evalBoardAfterMyMove2Ply(scored[i].turn.board, side, 1);
       }
-      // Compare refined moves at the same search depth. A one-ply score
-      // outside the shortlist has not paid for the opponent’s best reply.
-      const finalists = scored.splice(0, limit);
-      finalists.sort((a, b) => b.ev.equity - a.ev.equity);
-      scored.unshift(...finalists);
+      // A shallow estimate cannot be ranked alongside a searched reply.
+      // Callers that request a shortlist only consume the refined moves.
+      scored.length = limit;
+      scored.sort((a, b) => b.ev.equity - a.ev.equity);
     }
 
     return scored.map(item => {
@@ -477,7 +476,7 @@
     if (turns.length === 1) return { steps: turns[0].steps, board: turns[0].board, notation: E.formatStepsNotation(turns[0].steps, side) };
 
     const rand = typeof o.rng === 'function' ? o.rng : Math.random;
-    const list = evaluateTurns(state, lvl, { twoPlyK: cfg.twoPlyK });
+    const list = evaluateTurns(state, lvl, { twoPlyK: cfg.twoPlyK, shortlist: true });
 
     // L3-L6 never miss a forced 1-turn bear-off win
     if (lvl >= 3 && list[0].eval.win >= 0.999) return list[0];
@@ -522,7 +521,14 @@
     const o = opts || {};
     const oppLevel = o.opponentLevel || 6;
     if (state.phase === 'move' && state.dice) {
-      const turns = evaluateTurns(state, level || 6, { opponentLevel: oppLevel, twoPlyK: o.twoPlyK });
+      // The panel and review compare up to six moves. Search every displayed
+      // candidate, even when the caller requests a smaller initial shortlist.
+      const requested = o.twoPlyK ?? (LEVEL_CFG[level] || LEVEL_CFG[6]).twoPlyK;
+      const turns = evaluateTurns(state, level || 6, {
+        opponentLevel: oppLevel, shortlist: true,
+        twoPlyK: requested > 0 ? Math.max(6, requested) : 0
+      });
+      turns.sort((a, b) => b.displayEquity - a.displayEquity);
       const top = turns[0] || null;
       return {
         bestTurn: top,
