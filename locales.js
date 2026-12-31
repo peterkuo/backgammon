@@ -733,7 +733,8 @@
     "reviewMistakeItem": "#{ply} {move} (−{drop}%)",
     "catMistakes": "Mistakes",
     "mistakesEmpty": "No saved mistakes yet.",
-    "newGameConfirm": "Tap again to restart"
+    "newGameConfirm": "Tap again to restart",
+    "feedback": "Report issue / suggestion / wish"
   },
   "zh-TW": {
     "title": "雙陸棋",
@@ -947,7 +948,8 @@
     "reviewMistakeItem": "第 {ply} 手 {move}（−{drop}%）",
     "catMistakes": "我的錯題本",
     "mistakesEmpty": "尚無錯題紀錄。",
-    "newGameConfirm": "再按一次重開新局"
+    "newGameConfirm": "再按一次重開新局",
+    "feedback": "回報問題／建議／敲碗"
   },
   "zh-CN": {
     "title": "双陆棋",
@@ -1161,7 +1163,8 @@
     "reviewMistakeItem": "第 {ply} 手 {move}（−{drop}%）",
     "catMistakes": "我的错题本",
     "mistakesEmpty": "暂无错题记录。",
-    "newGameConfirm": "再按一次重开新局"
+    "newGameConfirm": "再按一次重开新局",
+    "feedback": "反馈问题／建议／许愿"
   },
   "ja": {
     "title": "バックギャモン",
@@ -1375,7 +1378,8 @@
     "reviewMistakeItem": "{ply}手目 {move}（−{drop}%）",
     "catMistakes": "ミス集",
     "mistakesEmpty": "保存されたミスはまだありません。",
-    "newGameConfirm": "もう一度押してやり直す"
+    "newGameConfirm": "もう一度押してやり直す",
+    "feedback": "不具合報告・ご提案・リクエスト"
   },
   "ko": {
     "title": "백개먼",
@@ -1589,7 +1593,8 @@
     "reviewMistakeItem": "{ply}수 {move} (−{drop}%)",
     "catMistakes": "오답 노트",
     "mistakesEmpty": "저장된 실수가 없습니다.",
-    "newGameConfirm": "다시 눌러 새 게임"
+    "newGameConfirm": "다시 눌러 새 게임",
+    "feedback": "문제 신고 / 제안 / 새 앱 요청"
   },
   "es": {
     "title": "Backgammon",
@@ -1803,7 +1808,8 @@
     "reviewMistakeItem": "#{ply} {move} (−{drop}%)",
     "catMistakes": "Errores",
     "mistakesEmpty": "Aún no hay errores guardados.",
-    "newGameConfirm": "Pulsa otra vez para reiniciar"
+    "newGameConfirm": "Pulsa otra vez para reiniciar",
+    "feedback": "Reportar problema / sugerencia / idea"
   },
   "pt": {
     "title": "Gamão",
@@ -2017,7 +2023,8 @@
     "reviewMistakeItem": "#{ply} {move} (−{drop}%)",
     "catMistakes": "Erros",
     "mistakesEmpty": "Ainda não há erros salvos.",
-    "newGameConfirm": "Toque novamente para reiniciar"
+    "newGameConfirm": "Toque novamente para reiniciar",
+    "feedback": "Relatar problema / sugestão / ideia"
   },
   "fr": {
     "title": "Backgammon",
@@ -2231,7 +2238,8 @@
     "reviewMistakeItem": "#{ply} {move} (−{drop}%)",
     "catMistakes": "Erreurs",
     "mistakesEmpty": "Aucune erreur enregistrée.",
-    "newGameConfirm": "Appuyez encore pour relancer"
+    "newGameConfirm": "Appuyez encore pour relancer",
+    "feedback": "Signaler un bug / suggestion / idée"
   },
   "de": {
     "title": "Backgammon",
@@ -2445,7 +2453,8 @@
     "reviewMistakeItem": "#{ply} {move} (−{drop}%)",
     "catMistakes": "Fehlerbuch",
     "mistakesEmpty": "Noch keine Fehler gespeichert.",
-    "newGameConfirm": "Erneut tippen für Neustart"
+    "newGameConfirm": "Erneut tippen für Neustart",
+    "feedback": "Problem melden / Vorschlag / Wunsch"
   },
   "it": {
     "title": "Backgammon",
@@ -2659,7 +2668,8 @@
     "reviewMistakeItem": "#{ply} {move} (−{drop}%)",
     "catMistakes": "Errori",
     "mistakesEmpty": "Nessun errore salvato.",
-    "newGameConfirm": "Tocca di nuovo per riavviare"
+    "newGameConfirm": "Tocca di nuovo per riavviare",
+    "feedback": "Segnala problema / suggerimento / idea"
   },
   "ru": {
     "title": "Нарды",
@@ -2873,7 +2883,8 @@
     "reviewMistakeItem": "#{ply} {move} (−{drop}%)",
     "catMistakes": "Ошибки",
     "mistakesEmpty": "Сохранённых ошибок пока нет.",
-    "newGameConfirm": "Нажмите снова для новой игры"
+    "newGameConfirm": "Нажмите снова для новой игры",
+    "feedback": "Сообщить о проблеме / идея / пожелание"
   },
   "tr": {
     "title": "Tavla",
@@ -3087,7 +3098,8 @@
     "reviewMistakeItem": "#{ply} {move} (−{drop}%)",
     "catMistakes": "Hatalarım",
     "mistakesEmpty": "Henüz kayıtlı hata yok.",
-    "newGameConfirm": "Yeniden başlatmak için tekrar dokun"
+    "newGameConfirm": "Yeniden başlatmak için tekrar dokun",
+    "feedback": "Sorun bildir / öneri / yeni uygulama isteği"
   },
   "ar": {
     "title": "طاولة الزهر",
@@ -3301,7 +3313,8 @@
     "reviewMistakeItem": "#{ply} {move} (−{drop}%)",
     "catMistakes": "أخطائي",
     "mistakesEmpty": "لا توجد أخطاء محفوظة بعد.",
-    "newGameConfirm": "اضغط مجدداً لإعادة البدء"
+    "newGameConfirm": "اضغط مجدداً لإعادة البدء",
+    "feedback": "الإبلاغ عن مشكلة / اقتراح / أمنية"
   },
   "hi": {
     "title": "बैकगैमन",
@@ -3515,7 +3528,8 @@
     "reviewMistakeItem": "#{ply} {move} (−{drop}%)",
     "catMistakes": "गलती पुस्तिका",
     "mistakesEmpty": "अभी कोई सहेजी गई गलती नहीं।",
-    "newGameConfirm": "पुनः शुरू करने के लिए फिर दबाएँ"
+    "newGameConfirm": "पुनः शुरू करने के लिए फिर दबाएँ",
+    "feedback": "समस्या रिपोर्ट / सुझाव / नए ऐप का अनुरोध"
   },
   "bn": {
     "title": "ব্যাকগ্যামন",
@@ -3729,7 +3743,8 @@
     "reviewMistakeItem": "#{ply} {move} (−{drop}%)",
     "catMistakes": "ভুলের খাতা",
     "mistakesEmpty": "এখনো কোনো ভুল সংরক্ষিত নেই।",
-    "newGameConfirm": "আবার শুরু করতে পুনরায় ট্যাপ করুন"
+    "newGameConfirm": "আবার শুরু করতে পুনরায় ট্যাপ করুন",
+    "feedback": "সমস্যা জানান / পরামর্শ / নতুন অ্যাপের অনুরোধ"
   },
   "id": {
     "title": "Backgammon",
@@ -3943,7 +3958,8 @@
     "reviewMistakeItem": "#{ply} {move} (−{drop}%)",
     "catMistakes": "Kesalahan",
     "mistakesEmpty": "Belum ada kesalahan tersimpan.",
-    "newGameConfirm": "Ketuk lagi untuk mulai ulang"
+    "newGameConfirm": "Ketuk lagi untuk mulai ulang",
+    "feedback": "Laporkan masalah / saran / ide aplikasi"
   },
   "vi": {
     "title": "Cờ tào cáo",
@@ -4157,7 +4173,8 @@
     "reviewMistakeItem": "#{ply} {move} (−{drop}%)",
     "catMistakes": "Sổ lỗi sai",
     "mistakesEmpty": "Chưa có lỗi sai nào được lưu.",
-    "newGameConfirm": "Nhấn lại để bắt đầu ván mới"
+    "newGameConfirm": "Nhấn lại để bắt đầu ván mới",
+    "feedback": "Báo lỗi / góp ý / đề xuất ứng dụng"
   },
   "th": {
     "title": "แบ็กแกมมอน",
@@ -4371,7 +4388,8 @@
     "reviewMistakeItem": "#{ply} {move} (−{drop}%)",
     "catMistakes": "สมุดจุดพลาด",
     "mistakesEmpty": "ยังไม่มีจุดพลาดที่บันทึกไว้",
-    "newGameConfirm": "แตะอีกครั้งเพื่อเริ่มเกมใหม่"
+    "newGameConfirm": "แตะอีกครั้งเพื่อเริ่มเกมใหม่",
+    "feedback": "แจ้งปัญหา / ข้อเสนอแนะ / ขอแอปใหม่"
   }
 };
 
